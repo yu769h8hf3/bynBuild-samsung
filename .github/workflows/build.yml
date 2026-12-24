@@ -1,0 +1,150 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: '3.27.4'
+          cache: true
+
+      - name: Generate Android platform files
+        run: |
+          flutter create --platforms=android --org com.example --project-name home_lock_studio .
+          rm -rf test
+
+      - name: Copy native Kotlin and resource files
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/example/home_lock_studio
+          cp -f native_android/kotlin/com/example/home_lock_studio/*.kt android/app/src/main/kotlin/com/example/home_lock_studio/
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/res/drawable
+          cp -f native_android/res/layout/*.xml android/app/src/main/res/layout/
+          cp -f native_android/res/xml/*.xml android/app/src/main/res/xml/
+          cp -f native_android/res/drawable/*.xml android/app/src/main/res/drawable/
+
+      - name: Patch AndroidManifest.xml and Gradle config
+        run: |
+          python3 - << 'PY'
+          import os, re
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              text = f.read()
+
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET"/>',
+              '<uses-permission android:name="android.permission.SET_WALLPAPER"/>',
+              '<uses-permission android:name="android.permission.SET_WALLPAPER_HINTS"/>',
+              '<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>',
+              '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+          ]
+          missing = [p for p in perms if p not in text]
+          if missing:
+              text = text.replace(
+                  "<application",
+                  "\n    ".join(missing) + "\n    <application",
+                  1,
+              )
+
+          queries = (
+              '\n    <queries>'
+              '\n        <package android:name="com.samsung.android.goodlock" />'
+              '\n        <package android:name="yuh.yuh.finelock" />'
+              '\n        <package android:name="com.samsung.android.themedesigner" />'
+              '\n        <package android:name="com.samsung.systemui.lockstar" />'
+              '\n        <package android:name="com.samsung.android.app.clockface" />'
+              '\n    </queries>\n'
+          )
+          if "com.samsung.android.goodlock" not in text:
+              text = text.replace("<application", queries + "    <application", 1)
+
+          text = re.sub(r'android:label="[^"]*"', 'android:label="ستايل هوم"', text, count=1)
+
+          receiver = (
+              '\n        <receiver'
+              '\n            android:name=".StudioWidgetProvider"'
+              '\n            android:exported="true">'
+              '\n            <intent-filter>'
+              '\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />'
+              '\n            </intent-filter>'
+              '\n            <meta-data'
+              '\n                android:name="android.appwidget.provider"'
+              '\n                android:resource="@xml/studio_widget_info" />'
+              '\n        </receiver>\n'
+          )
+          if "StudioWidgetProvider" not in text:
+              text = text.replace("</application>", receiver + "    </application>", 1)
+
+          live_service = (
+              '\n        <service'
+              '\n            android:name=".StudioLiveWallpaperService"'
+              '\n            android:exported="true"'
+              '\n            android:permission="android.permission.BIND_WALLPAPER">'
+              '\n            <intent-filter>'
+              '\n                <action android:name="android.service.wallpaper.WallpaperService" />'
+              '\n            </intent-filter>'
+              '\n            <meta-data'
+              '\n                android:name="android.service.wallpaper"'
+              '\n                android:resource="@xml/studio_live_wallpaper" />'
+              '\n        </service>\n'
+          )
+          if "StudioLiveWallpaperService" not in text:
+              text = text.replace("</application>", live_service + "    </application>", 1)
+
+          overlay_service = (
+              '\n        <service'
+              '\n            android:name=".LockOverlayService"'
+              '\n            android:exported="false"'
+              '\n            android:foregroundServiceType="specialUse">'
+              '\n            <property'
+              '\n                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"'
+              '\n                android:value="Custom lock screen overlay display" />'
+              '\n        </service>\n'
+          )
+          if "LockOverlayService" not in text:
+              text = text.replace("</application>", overlay_service + "    </application>", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(text)
+
+          for gp in ("android/app/build.gradle", "android/app/build.gradle.kts"):
+              if os.path.exists(gp):
+                  with open(gp, "r", encoding="utf-8") as f:
+                      g = f.read()
+                  g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 21', g)
+                  g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 21', g)
+                  with open(gp, "w", encoding="utf-8") as f:
+                      f.write(g)
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release --no-tree-shake-icons
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
