@@ -45,7 +45,6 @@ class WallpaperItem {
   }
 
   static const List<WallpaperItem> builtInPresets = [
-    // خلفيات عامة
     WallpaperItem(
       id: 'gen_midnight',
       title: 'ليل AMOLED',
@@ -82,7 +81,6 @@ class WallpaperItem {
       category: WallpaperCategory.general,
       presetKey: 'gen_ocean',
     ),
-    // خلفيات أنيمي
     WallpaperItem(
       id: 'anime_sakura',
       title: 'قمر وساكورا',
@@ -161,7 +159,18 @@ class WallpaperItem {
   ];
 }
 
-enum LockClockStyle { stacked, horizontal, minimal, neon, analog }
+enum LockClockStyle {
+  stacked,
+  horizontal,
+  minimal,
+  neon,
+  analog,
+  glassPill,
+  outlined,
+  serifClassic,
+  boldSplit,
+  compactBadge,
+}
 
 enum NotificationStyle { icons, compact, detailed, hidden }
 
@@ -170,6 +179,8 @@ enum ShortcutPair { cameraFlash, phoneMessages, none }
 class LockScreenConfig {
   final LockClockStyle clockStyle;
   final double clockSize;
+  final double clockY; // 0.04 (أعلى الشاشة) إلى 0.72 (أسفل الشاشة)
+  final double scrimOpacity; // 0.0 إلى 0.65
   final int clockColorValue;
   final TextAlign clockAlign;
   final bool showDate;
@@ -184,7 +195,9 @@ class LockScreenConfig {
 
   const LockScreenConfig({
     this.clockStyle = LockClockStyle.stacked,
-    this.clockSize = 56,
+    this.clockSize = 52,
+    this.clockY = 0.08,
+    this.scrimOpacity = 0.22,
     this.clockColorValue = 0xFFFFFFFF,
     this.clockAlign = TextAlign.center,
     this.showDate = true,
@@ -201,6 +214,8 @@ class LockScreenConfig {
   LockScreenConfig copyWith({
     LockClockStyle? clockStyle,
     double? clockSize,
+    double? clockY,
+    double? scrimOpacity,
     int? clockColorValue,
     TextAlign? clockAlign,
     bool? showDate,
@@ -216,6 +231,8 @@ class LockScreenConfig {
     return LockScreenConfig(
       clockStyle: clockStyle ?? this.clockStyle,
       clockSize: clockSize ?? this.clockSize,
+      clockY: clockY ?? this.clockY,
+      scrimOpacity: scrimOpacity ?? this.scrimOpacity,
       clockColorValue: clockColorValue ?? this.clockColorValue,
       clockAlign: clockAlign ?? this.clockAlign,
       showDate: showDate ?? this.showDate,
@@ -233,6 +250,8 @@ class LockScreenConfig {
   Map<String, dynamic> toJson() => {
         'clockStyle': clockStyle.name,
         'clockSize': clockSize,
+        'clockY': clockY,
+        'scrimOpacity': scrimOpacity,
         'clockColorValue': clockColorValue,
         'clockAlign': clockAlign.name,
         'showDate': showDate,
@@ -252,7 +271,9 @@ class LockScreenConfig {
         (e) => e.name == json['clockStyle'],
         orElse: () => LockClockStyle.stacked,
       ),
-      clockSize: (json['clockSize'] as num?)?.toDouble() ?? 56,
+      clockSize: (json['clockSize'] as num?)?.toDouble() ?? 52,
+      clockY: (json['clockY'] as num?)?.toDouble() ?? 0.08,
+      scrimOpacity: (json['scrimOpacity'] as num?)?.toDouble() ?? 0.22,
       clockColorValue: (json['clockColorValue'] as num?)?.toInt() ?? 0xFFFFFFFF,
       clockAlign: TextAlign.values.firstWhere(
         (e) => e.name == json['clockAlign'],
@@ -264,7 +285,8 @@ class LockScreenConfig {
         (e) => e.name == json['notificationStyle'],
         orElse: () => NotificationStyle.compact,
       ),
-      notificationOpacity: (json['notificationOpacity'] as num?)?.toDouble() ?? 0.25,
+      notificationOpacity:
+          (json['notificationOpacity'] as num?)?.toDouble() ?? 0.25,
       logoText: json['logoText'] as String? ?? 'ستايل هوم',
       logoIcon: json['logoIcon'] as String? ?? '✦',
       showLogo: json['showLogo'] as bool? ?? true,
@@ -272,7 +294,8 @@ class LockScreenConfig {
         (e) => e.name == json['shortcuts'],
         orElse: () => ShortcutPair.cameraFlash,
       ),
-      selectedWallpaperId: json['selectedWallpaperId'] as String? ?? 'anime_sakura',
+      selectedWallpaperId:
+          json['selectedWallpaperId'] as String? ?? 'anime_sakura',
     );
   }
 }
@@ -281,7 +304,7 @@ class WidgetConfig {
   final String title;
   final String subtitle;
   final String logo;
-  final String style; // dark, light, glass, accent
+  final String style;
   final bool showDate;
   final bool showBattery;
 
@@ -334,9 +357,9 @@ class WidgetConfig {
 }
 
 class HomeSettings {
-  final String themeMode; // dark, light, system
+  final String themeMode;
   final int accentColorValue;
-  final String gridPreset; // 4x5, 4x6, 5x6
+  final String gridPreset;
 
   const HomeSettings({
     this.themeMode = 'dark',

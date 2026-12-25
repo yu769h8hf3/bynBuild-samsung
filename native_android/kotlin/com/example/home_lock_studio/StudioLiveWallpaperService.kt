@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Handler
@@ -110,7 +111,9 @@ class StudioLiveWallpaperService : WallpaperService() {
 
                 val bgPath = prefs.getString("bgPath", null)
                 val clockStyle = prefs.getString("clockStyle", "stacked") ?: "stacked"
-                val clockSizeDp = prefs.getFloat("clockSize", 56f)
+                val clockSizeDp = prefs.getFloat("clockSize", 52f)
+                val clockY = prefs.getFloat("clockY", 0.08f).coerceIn(0.04f, 0.72f)
+                val scrimOpacity = prefs.getFloat("scrimOpacity", 0.22f).coerceIn(0f, 0.65f)
                 val clockColor = prefs.getInt("clockColor", Color.WHITE)
                 val showDate = prefs.getBoolean("showDate", true)
                 val showSeconds = prefs.getBoolean("showSeconds", false)
@@ -133,19 +136,18 @@ class StudioLiveWallpaperService : WallpaperService() {
                     canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
                 }
 
-                // طبقة تباين خفيفة لوضوح الساعة
-                canvas.drawColor(Color.argb(65, 0, 0, 0))
+                canvas.drawColor(Color.argb((scrimOpacity * 255).toInt(), 0, 0, 0))
 
                 val now = Date()
                 val scaleFactor = w / 400f
                 val centerX = w / 2f
-                val topY = h * 0.21f
+                val topY = h * (0.06f + clockY * 0.85f)
 
                 if (showLogo) {
                     val label = if (logoText.isNotBlank()) "$logoIcon  $logoText" else logoIcon
                     val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = Color.WHITE
-                        textSize = 16f * scaleFactor
+                        textSize = 15f * scaleFactor
                         textAlign = Paint.Align.CENTER
                         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                         setShadowLayer(8f, 0f, 2f, Color.argb(180, 0, 0, 0))
@@ -153,48 +155,107 @@ class StudioLiveWallpaperService : WallpaperService() {
                     canvas.drawText(label, centerX, topY, logoPaint)
                 }
 
-                val clockTextSize = clockSizeDp * scaleFactor * 1.15f
+                val pattern = if (showSeconds) "HH:mm:ss" else "HH:mm"
+                val timeText = SimpleDateFormat(pattern, Locale.ENGLISH).format(now)
+                val clockTextSize = clockSizeDp * scaleFactor * 1.12f
+
                 val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = clockColor
                     textAlign = Paint.Align.CENTER
                     textSize = clockTextSize
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    setShadowLayer(if (clockStyle == "neon") 28f else 14f, 0f, 4f, if (clockStyle == "neon") clockColor else Color.argb(170, 0, 0, 0))
+                    setShadowLayer(
+                        if (clockStyle == "neon") 28f else 14f,
+                        0f,
+                        4f,
+                        if (clockStyle == "neon") clockColor else Color.argb(170, 0, 0, 0)
+                    )
                 }
 
-                var afterClockY = topY + clockTextSize * 1.1f
+                var afterClockY = topY + clockTextSize * 1.05f
                 when (clockStyle) {
                     "stacked" -> {
                         val hh = SimpleDateFormat("HH", Locale.ENGLISH).format(now)
                         val mm = SimpleDateFormat("mm", Locale.ENGLISH).format(now)
-                        val y1 = topY + clockTextSize * 0.98f
+                        val y1 = topY + clockTextSize * 0.96f
                         val y2 = y1 + clockTextSize * 0.88f
                         canvas.drawText(hh, centerX, y1, clockPaint)
                         canvas.drawText(mm, centerX, y2, clockPaint)
                         afterClockY = y2 + 22f * scaleFactor
                     }
                     "analog" -> {
-                        val radius = min(w, h) * 0.16f
-                        val cy = topY + radius + 24f * scaleFactor
+                        val radius = min(w, h) * 0.14f
+                        val cy = topY + radius + 20f * scaleFactor
                         drawAnalog(canvas, centerX, cy, radius, clockColor, now)
-                        afterClockY = cy + radius + 30f * scaleFactor
+                        afterClockY = cy + radius + 26f * scaleFactor
                     }
                     "minimal" -> {
-                        val pattern = if (showSeconds) "HH:mm:ss" else "HH:mm"
-                        val timeText = SimpleDateFormat(pattern, Locale.ENGLISH).format(now)
                         clockPaint.typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
-                        clockPaint.textSize = clockTextSize * 0.88f
-                        val y = topY + clockTextSize * 1.05f
+                        clockPaint.textSize = clockTextSize * 0.86f
+                        val y = topY + clockTextSize * 1.0f
                         canvas.drawText(timeText, centerX, y, clockPaint)
-                        afterClockY = y + 26f * scaleFactor
+                        afterClockY = y + 24f * scaleFactor
+                    }
+                    "serifClassic" -> {
+                        clockPaint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC)
+                        clockPaint.textSize = clockTextSize * 0.86f
+                        val y = topY + clockTextSize * 1.0f
+                        canvas.drawText(timeText, centerX, y, clockPaint)
+                        afterClockY = y + 24f * scaleFactor
+                    }
+                    "outlined" -> {
+                        clockPaint.textSize = clockTextSize * 0.86f
+                        clockPaint.style = Paint.Style.STROKE
+                        clockPaint.strokeWidth = 3.5f * scaleFactor
+                        clockPaint.clearShadowLayer()
+                        val y = topY + clockTextSize * 1.0f
+                        canvas.drawText(timeText, centerX, y, clockPaint)
+                        afterClockY = y + 24f * scaleFactor
+                    }
+                    "glassPill", "compactBadge" -> {
+                        clockPaint.textSize = clockTextSize * 0.72f
+                        val textW = clockPaint.measureText(timeText)
+                        val padX = 28f * scaleFactor
+                        val padY = 18f * scaleFactor
+                        val y = topY + clockTextSize * 0.88f
+                        val rect = RectF(
+                            centerX - textW / 2f - padX,
+                            y - clockPaint.textSize + 4f * scaleFactor - padY * 0.5f,
+                            centerX + textW / 2f + padX,
+                            y + padY
+                        )
+                        val radius = if (clockStyle == "glassPill") 60f * scaleFactor else 18f * scaleFactor
+                        val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = if (clockStyle == "glassPill") Color.argb(95, 0, 0, 0) else Color.argb(75, Color.red(clockColor), Color.green(clockColor), Color.blue(clockColor))
+                        }
+                        val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = clockColor
+                            alpha = 180
+                            style = Paint.Style.STROKE
+                            strokeWidth = 2.5f
+                        }
+                        canvas.drawRoundRect(rect, radius, radius, pillFill)
+                        canvas.drawRoundRect(rect, radius, radius, pillStroke)
+                        canvas.drawText(timeText, centerX, y, clockPaint)
+                        afterClockY = rect.bottom + 24f * scaleFactor
+                    }
+                    "boldSplit" -> {
+                        val hh = SimpleDateFormat("HH", Locale.ENGLISH).format(now)
+                        val mm = SimpleDateFormat("mm", Locale.ENGLISH).format(now)
+                        val splitText = "$hh  |  $mm"
+                        clockPaint.textSize = clockTextSize * 0.86f
+                        val y = topY + clockTextSize * 1.0f
+                        canvas.drawText(splitText, centerX, y, clockPaint)
+                        afterClockY = y + 24f * scaleFactor
                     }
                     else -> {
-                        val pattern = if (showSeconds) "HH:mm:ss" else "HH:mm"
-                        val timeText = SimpleDateFormat(pattern, Locale.ENGLISH).format(now)
-                        clockPaint.textSize = clockTextSize * 0.88f
-                        val y = topY + clockTextSize * 1.05f
+                        clockPaint.textSize = clockTextSize * 0.86f
+                        if (clockStyle == "neon") {
+                            clockPaint.color = Color.WHITE
+                        }
+                        val y = topY + clockTextSize * 1.0f
                         canvas.drawText(timeText, centerX, y, clockPaint)
-                        afterClockY = y + 26f * scaleFactor
+                        afterClockY = y + 24f * scaleFactor
                     }
                 }
 
@@ -203,7 +264,7 @@ class StudioLiveWallpaperService : WallpaperService() {
                     val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         color = clockColor
                         alpha = 225
-                        textSize = 18f * scaleFactor
+                        textSize = 17f * scaleFactor
                         textAlign = Paint.Align.CENTER
                         setShadowLayer(8f, 0f, 2f, Color.argb(170, 0, 0, 0))
                     }

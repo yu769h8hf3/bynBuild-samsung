@@ -172,7 +172,9 @@ class LockOverlayService : Service() {
         val prefs = getSharedPreferences("studio_lock_prefs", Context.MODE_PRIVATE)
         val bgPath = prefs.getString("bgPath", null)
         val clockStyle = prefs.getString("clockStyle", "stacked") ?: "stacked"
-        val clockSize = prefs.getFloat("clockSize", 56f)
+        val clockSize = prefs.getFloat("clockSize", 52f)
+        val clockY = prefs.getFloat("clockY", 0.08f).coerceIn(0.04f, 0.72f)
+        val scrimOpacity = prefs.getFloat("scrimOpacity", 0.22f).coerceIn(0f, 0.65f)
         val clockColor = prefs.getInt("clockColor", Color.WHITE)
         val showDate = prefs.getBoolean("showDate", true)
         val showLogo = prefs.getBoolean("showLogo", true)
@@ -182,7 +184,6 @@ class LockOverlayService : Service() {
 
         val root = FrameLayout(this)
 
-        // خلفية الصورة
         val bgView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             layoutParams = FrameLayout.LayoutParams(
@@ -211,9 +212,8 @@ class LockOverlayService : Service() {
         }
         root.addView(bgView)
 
-        // طبقة تعتيم خفيفة
         val scrim = View(this).apply {
-            setBackgroundColor(Color.argb(90, 0, 0, 0))
+            setBackgroundColor(Color.argb((scrimOpacity * 255).toInt(), 0, 0, 0))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -221,11 +221,13 @@ class LockOverlayService : Service() {
         }
         root.addView(scrim)
 
-        // المحتوى
+        val screenH = resources.displayMetrics.heightPixels
+        val topPadding = (screenH * (0.04f + clockY * 0.72f)).toInt()
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(56, 150, 56, 110)
+            setPadding(48, topPadding, 48, 100)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -237,7 +239,7 @@ class LockOverlayService : Service() {
                 text = if (logoText.isNotBlank()) "$logoIcon  $logoText" else logoIcon
                 setTextColor(Color.WHITE)
                 textSize = 14f
-                setPadding(36, 14, 36, 14)
+                setPadding(36, 12, 36, 12)
                 background = GradientDrawable().apply {
                     setColor(Color.argb(85, 0, 0, 0))
                     cornerRadius = 50f
@@ -248,15 +250,19 @@ class LockOverlayService : Service() {
         }
 
         val clock = TextView(this).apply {
-            setTextColor(clockColor)
-            textSize = if (clockStyle == "stacked") clockSize * 1.15f else clockSize * 0.95f
+            setTextColor(if (clockStyle == "neon") Color.WHITE else clockColor)
+            textSize = when (clockStyle) {
+                "stacked" -> clockSize * 1.12f
+                "glassPill", "compactBadge" -> clockSize * 0.80f
+                else -> clockSize * 0.90f
+            }
             gravity = Gravity.CENTER
             includeFontPadding = false
             setLineSpacing(0f, 0.85f)
-            typeface = if (clockStyle == "minimal") {
-                Typeface.create("sans-serif-thin", Typeface.NORMAL)
-            } else {
-                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = when (clockStyle) {
+                "minimal" -> Typeface.create("sans-serif-thin", Typeface.NORMAL)
+                "serifClassic" -> Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC)
+                else -> Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             setShadowLayer(
                 if (clockStyle == "neon") 32f else 16f,
@@ -264,7 +270,21 @@ class LockOverlayService : Service() {
                 4f,
                 if (clockStyle == "neon") clockColor else Color.argb(180, 0, 0, 0)
             )
-            setPadding(0, 36, 0, 12)
+            if (clockStyle == "glassPill" || clockStyle == "compactBadge") {
+                setPadding(44, 18, 44, 18)
+                background = GradientDrawable().apply {
+                    setColor(if (clockStyle == "glassPill") Color.argb(95, 0, 0, 0) else Color.argb(75, Color.red(clockColor), Color.green(clockColor), Color.blue(clockColor)))
+                    cornerRadius = if (clockStyle == "glassPill") 80f else 28f
+                    setStroke(3, clockColor)
+                }
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = 20 }
+                layoutParams = lp
+            } else {
+                setPadding(0, 22, 0, 10)
+            }
         }
         clockTextView = clock
         content.addView(clock)
@@ -273,9 +293,10 @@ class LockOverlayService : Service() {
             val dateTv = TextView(this).apply {
                 setTextColor(clockColor)
                 alpha = 0.9f
-                textSize = 16f
+                textSize = 15f
                 gravity = Gravity.CENTER
                 setShadowLayer(8f, 0f, 2f, Color.argb(160, 0, 0, 0))
+                setPadding(0, 8, 0, 0)
             }
             dateTextView = dateTv
             content.addView(dateTv)
@@ -285,13 +306,13 @@ class LockOverlayService : Service() {
             val notifBox = TextView(this).apply {
                 text = when (notifStyle) {
                     "icons" -> "●  ●  ●"
-                    "detailed" -> "شاشة القفل المخصصة مفعّلة\nاضغط أو اسحب لأعلى لفتح الهاتف"
+                    "detailed" -> "شاشة القفل المخصصة مفعّلة\nاسحب لأعلى لفتح الهاتف"
                     else -> "اسحب لأعلى لفتح شاشة القفل"
                 }
                 setTextColor(Color.WHITE)
                 textSize = if (notifStyle == "icons") 14f else 13f
                 gravity = Gravity.CENTER
-                setPadding(42, 22, 42, 22)
+                setPadding(42, 20, 42, 20)
                 background = GradientDrawable().apply {
                     setColor(Color.argb(75, 0, 0, 0))
                     cornerRadius = 40f
@@ -300,7 +321,7 @@ class LockOverlayService : Service() {
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = 48 }
+                ).apply { topMargin = 32 }
                 layoutParams = lp
             }
             content.addView(notifBox)
@@ -326,7 +347,6 @@ class LockOverlayService : Service() {
         content.addView(unlockHint)
         root.addView(content)
 
-        // حركة السحب لأعلى لفتح القفل
         var downY = 0f
         root.setOnTouchListener { v, event ->
             when (event.action) {
@@ -391,6 +411,7 @@ class LockOverlayService : Service() {
 
         clockTextView?.text = when (clockStyle) {
             "stacked" -> SimpleDateFormat("HH\nmm", Locale.ENGLISH).format(now)
+            "boldSplit" -> SimpleDateFormat("HH | mm", Locale.ENGLISH).format(now)
             else -> SimpleDateFormat(if (showSeconds) "HH:mm:ss" else "HH:mm", Locale.ENGLISH).format(now)
         }
         dateTextView?.text = SimpleDateFormat("EEEE، d MMMM", Locale("ar")).format(now)

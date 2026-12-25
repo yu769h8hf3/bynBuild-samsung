@@ -6,7 +6,7 @@ class NativeBridge {
 
   static Future<bool> setWallpaper({
     required String path,
-    required String target, // home, lock, both
+    required String target,
   }) async {
     final result = await _channel.invokeMethod<bool>('setWallpaper', {
       'path': path,
@@ -19,6 +19,8 @@ class NativeBridge {
     required String bgPath,
     required String clockStyle,
     required double clockSize,
+    required double clockY,
+    required double scrimOpacity,
     required int clockColor,
     required bool showDate,
     required bool showSeconds,
@@ -31,6 +33,8 @@ class NativeBridge {
       'bgPath': bgPath,
       'clockStyle': clockStyle,
       'clockSize': clockSize,
+      'clockY': clockY,
+      'scrimOpacity': scrimOpacity,
       'clockColor': clockColor,
       'showDate': showDate,
       'showSeconds': showSeconds,
@@ -58,6 +62,8 @@ class NativeBridge {
     required String bgPath,
     required String clockStyle,
     required double clockSize,
+    required double clockY,
+    required double scrimOpacity,
     required int clockColor,
     required bool showDate,
     required bool showSeconds,
@@ -71,6 +77,8 @@ class NativeBridge {
       'bgPath': bgPath,
       'clockStyle': clockStyle,
       'clockSize': clockSize,
+      'clockY': clockY,
+      'scrimOpacity': scrimOpacity,
       'clockColor': clockColor,
       'showDate': showDate,
       'showSeconds': showSeconds,

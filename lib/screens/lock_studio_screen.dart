@@ -129,6 +129,8 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
         bgPath: bgPath,
         clockStyle: _cfg.clockStyle.name,
         clockSize: _cfg.clockSize,
+        clockY: _cfg.clockY,
+        scrimOpacity: _cfg.scrimOpacity,
         clockColor: _cfg.clockColorValue,
         showDate: _cfg.showDate,
         showSeconds: _cfg.showSeconds,
@@ -168,6 +170,8 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
         bgPath: bgPath,
         clockStyle: _cfg.clockStyle.name,
         clockSize: _cfg.clockSize,
+        clockY: _cfg.clockY,
+        scrimOpacity: _cfg.scrimOpacity,
         clockColor: _cfg.clockColorValue,
         showDate: _cfg.showDate,
         showSeconds: _cfg.showSeconds,
@@ -201,7 +205,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('استوديو شاشة القفل'),
+        title: const Text('استوديو الساعة وشاشة القفل'),
         actions: [
           IconButton(
             tooltip: 'معاينة شاشة القفل الآن',
@@ -213,7 +217,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
             onPressed: () {
               widget.onSaveConfig(_cfg);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم حفظ تخصيص شاشة القفل')),
+                const SnackBar(content: Text('تم حفظ التخصيص')),
               );
             },
             icon: const Icon(Icons.save_rounded),
@@ -265,7 +269,8 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(
-                  top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  top:
+                      BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
                 ),
               ),
               child: Column(
@@ -276,7 +281,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(
                       children: [
-                        _tabBtn(0, 'الساعة', Icons.access_time_rounded),
+                        _tabBtn(0, 'الساعة والمكان', Icons.access_time_rounded),
                         _tabBtn(1, 'الإشعارات', Icons.notifications_rounded),
                         _tabBtn(2, 'الشعار', Icons.auto_awesome_rounded),
                         _tabBtn(3, 'الخلفية', Icons.wallpaper_rounded),
@@ -308,16 +313,17 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                             label: Text(
                               _overlayRunning
                                   ? 'إيقاف شاشة القفل الكاملة'
-                                  : 'تفعيل قفل كامل (تغطية سامسونج)',
+                                  : 'تفعيل قفل كامل',
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          flex: 1,
-                          child: OutlinedButton(
+                          flex: 2,
+                          child: OutlinedButton.icon(
                             onPressed: _busy ? null : _applyLiveWallpaper,
-                            child: const Text('حيّة'),
+                            icon: const Icon(Icons.wallpaper_rounded, size: 16),
+                            label: const Text('خلفية حيّة'),
                           ),
                         ),
                       ],
@@ -362,7 +368,46 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('نمط الساعة', style: TextStyle(fontWeight: FontWeight.bold)),
+        const Text('مكان الساعة (أعلى / أسفل)',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('أعلى'),
+              selected: _cfg.clockY <= 0.14,
+              onSelected: (_) => _update(_cfg.copyWith(clockY: 0.06)),
+            ),
+            ChoiceChip(
+              label: const Text('وسط'),
+              selected: _cfg.clockY > 0.14 && _cfg.clockY < 0.42,
+              onSelected: (_) => _update(_cfg.copyWith(clockY: 0.28)),
+            ),
+            ChoiceChip(
+              label: const Text('أسفل'),
+              selected: _cfg.clockY >= 0.42,
+              onSelected: (_) => _update(_cfg.copyWith(clockY: 0.54)),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const Text('الموضع'),
+            Expanded(
+              child: Slider(
+                value: _cfg.clockY.clamp(0.04, 0.72),
+                min: 0.04,
+                max: 0.72,
+                onChanged: (v) => _update(_cfg.copyWith(clockY: v)),
+              ),
+            ),
+            Text('${(_cfg.clockY * 100).round()}%'),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text('أنماط الساعة (10 أشكال)',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -373,6 +418,11 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
             _clockStyleChip(LockClockStyle.minimal, 'مينيمال'),
             _clockStyleChip(LockClockStyle.neon, 'نيون'),
             _clockStyleChip(LockClockStyle.analog, 'تناظري'),
+            _clockStyleChip(LockClockStyle.glassPill, 'كبسولة زجاجية'),
+            _clockStyleChip(LockClockStyle.outlined, 'مفرّغ'),
+            _clockStyleChip(LockClockStyle.serifClassic, 'كلاسيكي'),
+            _clockStyleChip(LockClockStyle.boldSplit, 'عريض مقسوم'),
+            _clockStyleChip(LockClockStyle.compactBadge, 'شارة مدمجة'),
           ],
         ),
         const SizedBox(height: 10),
@@ -382,12 +432,26 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
             Expanded(
               child: Slider(
                 value: _cfg.clockSize,
-                min: 34,
-                max: 76,
+                min: 28,
+                max: 74,
                 onChanged: (v) => _update(_cfg.copyWith(clockSize: v)),
               ),
             ),
             Text('${_cfg.clockSize.round()}'),
+          ],
+        ),
+        Row(
+          children: [
+            const Text('تعتيم الخلفية'),
+            Expanded(
+              child: Slider(
+                value: _cfg.scrimOpacity,
+                min: 0.0,
+                max: 0.65,
+                onChanged: (v) => _update(_cfg.copyWith(scrimOpacity: v)),
+              ),
+            ),
+            Text('${(_cfg.scrimOpacity * 100).round()}%'),
           ],
         ),
         const Text('المحاذاة', style: TextStyle(fontWeight: FontWeight.bold)),
