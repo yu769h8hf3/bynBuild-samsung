@@ -103,11 +103,60 @@ class NativeBridge {
     }
   }
 
+  static Future<Map<String, String>?> pickAudioFile() async {
+    final res = await _channel.invokeMapMethod<String, String>('pickAudioFile');
+    return res;
+  }
+
+  static Future<bool> playSong({
+    required String path,
+    required String title,
+    required String lyrics,
+  }) async {
+    return await _channel.invokeMethod<bool>('playSong', {
+          'path': path,
+          'title': title,
+          'lyrics': lyrics,
+        }) ??
+        false;
+  }
+
+  static Future<void> togglePlayPause() async {
+    await _channel.invokeMethod<void>('togglePlayPause');
+  }
+
+  static Future<void> seekMusic(int ms) async {
+    await _channel.invokeMethod<void>('seekMusic', {'ms': ms});
+  }
+
+  static Future<void> stopMusic() async {
+    await _channel.invokeMethod<void>('stopMusic');
+  }
+
+  static Future<void> setFloatingLyrics(bool enabled) async {
+    await _channel.invokeMethod<void>('setFloatingLyrics', {
+      'enabled': enabled,
+    });
+  }
+
+  static Future<Map<String, dynamic>> getMusicState() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('getMusicState');
+      return res ?? {};
+    } catch (_) {
+      return {};
+    }
+  }
+
   static Future<int> updateWidget({
     required String title,
     required String subtitle,
     required String logo,
     required String style,
+    String clockLayout = 'samsungTransparent',
+    String musicWidgetStyle = 'transparent',
+    String? bgImagePath,
+    double bgDim = 0.30,
     required bool showDate,
     required bool showBattery,
     required String accentHex,
@@ -117,6 +166,10 @@ class NativeBridge {
       'subtitle': subtitle,
       'logo': logo,
       'style': style,
+      'clockLayout': clockLayout,
+      'musicWidgetStyle': musicWidgetStyle,
+      'bgImagePath': bgImagePath,
+      'bgDim': bgDim,
       'showDate': showDate,
       'showBattery': showBattery,
       'accentHex': accentHex,
@@ -126,6 +179,24 @@ class NativeBridge {
 
   static Future<bool> requestPinWidget() async {
     final ok = await _channel.invokeMethod<bool>('requestPinWidget');
+    return ok ?? false;
+  }
+
+  static Future<int> updateMusicWidget({
+    required String style,
+    String? bgImagePath,
+    double bgDim = 0.35,
+  }) async {
+    final count = await _channel.invokeMethod<int>('updateMusicWidget', {
+      'style': style,
+      'bgImagePath': bgImagePath,
+      'bgDim': bgDim,
+    });
+    return count ?? 0;
+  }
+
+  static Future<bool> requestPinMusicWidget() async {
+    final ok = await _channel.invokeMethod<bool>('requestPinMusicWidget');
     return ok ?? false;
   }
 
@@ -165,5 +236,84 @@ class NativeBridge {
 
   static Future<void> openDisplaySettings() async {
     await _channel.invokeMethod<void>('openDisplaySettings');
+  }
+
+  static Future<bool> startRobotOverlay({
+    required String shape,
+    required String name,
+    required int color,
+    required int bubbleBgColor,
+    required bool roaming,
+    String? greeting,
+  }) async {
+    return await _channel.invokeMethod<bool>('startRobotOverlay', {
+          'shape': shape,
+          'name': name,
+          'color': color,
+          'bubbleBgColor': bubbleBgColor,
+          'roaming': roaming,
+          'greeting': greeting,
+        }) ??
+        false;
+  }
+
+  static Future<void> updateRobotConfig({
+    required String shape,
+    required String name,
+    required int color,
+    required int bubbleBgColor,
+    required bool roaming,
+  }) async {
+    await _channel.invokeMethod<void>('updateRobotConfig', {
+      'shape': shape,
+      'name': name,
+      'color': color,
+      'bubbleBgColor': bubbleBgColor,
+      'roaming': roaming,
+    });
+  }
+
+  static Future<void> robotSay(String text) async {
+    await _channel.invokeMethod<void>('robotSay', {'text': text});
+  }
+
+  static Future<void> stopRobotOverlay() async {
+    await _channel.invokeMethod<void>('stopRobotOverlay');
+  }
+
+  static Future<bool> isRobotOverlayRunning() async {
+    try {
+      return await _channel.invokeMethod<bool>('isRobotOverlayRunning') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String?> startVoiceInput() async {
+    try {
+      return await _channel.invokeMethod<String>('startVoiceInput');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<int> updateMemoriesWidget({
+    required String title,
+    required String style,
+    required int intervalMinutes,
+    required List<String> paths,
+  }) async {
+    final count = await _channel.invokeMethod<int>('updateMemoriesWidget', {
+      'title': title,
+      'style': style,
+      'intervalMinutes': intervalMinutes,
+      'paths': paths,
+    });
+    return count ?? 0;
+  }
+
+  static Future<bool> requestPinMemoriesWidget() async {
+    final ok = await _channel.invokeMethod<bool>('requestPinMemoriesWidget');
+    return ok ?? false;
   }
 }

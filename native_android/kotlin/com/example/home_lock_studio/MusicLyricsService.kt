@@ -1,0 +1,434 @@
+package com.example.home_lock_studio
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.io.File
+
+class MusicLyricsService : Service() {
+    companion object {
+        const val ACTION_PLAY = "com.example.home_lock_studio.MUSIC_PLAY"
+        const val ACTION_TOGGLE = "com.example.home_lock_studio.MUSIC_TOGGLE"
+        const val ACTION_STOP = "com.example.home_lock_studio.MUSIC_STOP"
+        const val ACTION_SEEK = "com.example.home_lock_studio.MUSIC_SEEK"
+        const val ACTION_FLOATING = "com.example.home_lock_studio.MUSIC_FLOATING"
+        const val CHANNEL_ID = "music_lyrics_channel"
+        const val NOTIF_ID = 4402
+
+        @Volatile var isPlaying: Boolean = false
+        @Volatile var positionMs: Int = 0
+        @Volatile var durationMs: Int = 0
+        @Volatile var currentTitle: String = ""
+        @Volatile var currentLyric: String = ""
+        @Volatile var floatingEnabled: Boolean = false
+    }
+
+    private data class LyricLine(val timeMs: Int, val text: String)
+
+    private var player: MediaPlayer? = null
+    private var lyricsLines: List<LyricLine> = emptyList()
+    private var hasTimestamps: Boolean = false
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var windowManager: WindowManager
+    private var floatingView: View? = null
+    private var floatingLyricTv: TextView? = null
+    private var floatingTitleTv: TextView? = null
+
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            val p = player
+            if (p != null) {
+                try {
+                    isPlaying = p.isPlaying
+                    positionMs = p.currentPosition
+                    durationMs = p.duration.coerceAtLeast(0)
+                    updateCurrentLyric()
+                } catch (_: Exception) {
+                }
+            }
+            if (isPlaying || floatingEnabled) {
+                handler.postDelayed(this, 450L)
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_PLAY -> {
+                val path = intent.getStringExtra("path") ?: return START_NOT_STICKY
+                val title = intent.getStringExtra("title") ?: "أغنية"
+                val lyrics = intent.getStringExtra("lyrics") ?: ""
+                startForegroundSafe(title)
+                playFile(path, title, lyrics)
+            }
+            ACTION_TOGGLE -> {
+                togglePlayback()
+            }
+            ACTION_SEEK -> {
+                val ms = intent.getIntExtra("ms", 0)
+                try {
+                    player?.seekTo(ms.coerceAtLeast(0))
+                    positionMs = ms
+                    updateCurrentLyric()
+                } catch (_: Exception) {
+                }
+            }
+            ACTION_FLOATING -> {
+                val enabled = intent.getBooleanExtra("enabled", false)
+                floatingEnabled = enabled
+                saveMusicPrefs()
+                if (enabled) {
+                    startForegroundSafe(currentTitle.ifBlank { "كلمات الأغنية" })
+                    showFloatingLyrics()
+                    handler.removeCallbacks(tickRunnable)
+                    handler.post(tickRunnable)
+                } else {
+                    hideFloatingLyrics()
+                }
+            }
+            ACTION_STOP -> {
+                stopPlayback()
+                hideFloatingLyrics()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacksAndMessages(null)
+        stopPlayback()
+        hideFloatingLyrics()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun playFile(path: String, title: String, rawLyrics: String) {
+        if (!File(path).exists()) return
+        try {
+            player?.release()
+        } catch (_: Exception) {
+        }
+        currentTitle = title
+        parseLyrics(rawLyrics)
+        currentLyric = lyricsLines.firstOrNull()?.text ?: ""
+
+        player = MediaPlayer().apply {
+            setDataSource(path)
+            setOnCompletionListener {
+                this@MusicLyricsService.isPlaying = false
+                positionMs = 0
+                saveMusicPrefs()
+                if (!floatingEnabled) {
+                    stopSelf()
+                }
+            }
+            prepare()
+            start()
+        }
+        isPlaying = true
+        durationMs = player?.duration ?: 0
+        positionMs = 0
+        saveMusicPrefs()
+        if (floatingEnabled) showFloatingLyrics()
+        handler.removeCallbacks(tickRunnable)
+        handler.post(tickRunnable)
+    }
+
+    private fun togglePlayback() {
+        val p = player ?: return
+        try {
+            if (p.isPlaying) {
+                p.pause()
+                isPlaying = false
+            } else {
+                p.start()
+                isPlaying = true
+                handler.removeCallbacks(tickRunnable)
+                handler.post(tickRunnable)
+            }
+            saveMusicPrefs()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun stopPlayback() {
+        isPlaying = false
+        positionMs = 0
+        durationMs = 0
+        currentLyric = ""
+        try {
+            player?.stop()
+            player?.release()
+        } catch (_: Exception) {
+        }
+        player = null
+        saveMusicPrefs()
+    }
+
+    private fun parseLyrics(raw: String) {
+        val lrcRegex = Regex("""\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?](.*)""")
+        val stamped = mutableListOf<LyricLine>()
+        val plain = mutableListOf<LyricLine>()
+
+        for (line in raw.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            val m = lrcRegex.matchEntire(trimmed)
+            if (m != null) {
+                val min = m.groupValues[1].toIntOrNull() ?: 0
+                val sec = m.groupValues[2].toIntOrNull() ?: 0
+                val fracStr = m.groupValues[3]
+                val ms = when (fracStr.length) {
+                    1 -> (fracStr.toIntOrNull() ?: 0) * 100
+                    2 -> (fracStr.toIntOrNull() ?: 0) * 10
+                    3 -> fracStr.toIntOrNull() ?: 0
+                    else -> 0
+                }
+                val text = m.groupValues[4].trim()
+                if (text.isNotEmpty()) {
+                    stamped.add(LyricLine(min * 60000 + sec * 1000 + ms, text))
+                }
+            } else {
+                plain.add(LyricLine(0, trimmed))
+            }
+        }
+
+        if (stamped.isNotEmpty()) {
+            hasTimestamps = true
+            lyricsLines = stamped.sortedBy { it.timeMs }
+        } else {
+            hasTimestamps = false
+            lyricsLines = plain
+        }
+    }
+
+    private fun updateCurrentLyric() {
+        if (lyricsLines.isEmpty()) {
+            currentLyric = ""
+        } else if (hasTimestamps) {
+            var active = lyricsLines.first().text
+            for (line in lyricsLines) {
+                if (positionMs >= line.timeMs) active = line.text else break
+            }
+            currentLyric = active
+        } else if (durationMs > 0) {
+            val idx = ((positionMs.toFloat() / durationMs) * lyricsLines.size)
+                .toInt()
+                .coerceIn(0, lyricsLines.lastIndex)
+            currentLyric = lyricsLines[idx].text
+        } else {
+            currentLyric = lyricsLines.first().text
+        }
+
+        floatingTitleTv?.text = currentTitle.ifBlank { "ستايل هوم" }
+        floatingLyricTv?.text = currentLyric.ifBlank { "♪ أضف كلمات الأغنية من التطبيق" }
+        saveMusicPrefs()
+    }
+
+    private fun saveMusicPrefs() {
+        val prefs = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("isPlaying", isPlaying)
+            .putBoolean("floatingEnabled", floatingEnabled)
+            .putString("currentTitle", currentTitle)
+            .putString("currentLyric", currentLyric)
+            .apply()
+        try {
+            MusicWidgetProvider.updateAll(this)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showFloatingLyrics() {
+        if (floatingView != null) {
+            floatingTitleTv?.text = currentTitle.ifBlank { "ستايل هوم" }
+            floatingLyricTv?.text = currentLyric.ifBlank { "♪ أضف كلمات الأغنية من التطبيق" }
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            return
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(34, 18, 34, 18)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(185, 16, 16, 26))
+                cornerRadius = 42f
+                setStroke(2, Color.argb(110, 124, 77, 255))
+            }
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val titleTv = TextView(this).apply {
+            text = currentTitle.ifBlank { "ستايل هوم" }
+            setTextColor(Color.parseColor("#B39DDB"))
+            textSize = 11f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setPadding(0, 0, 16, 0)
+        }
+        floatingTitleTv = titleTv
+
+        val closeTv = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            setPadding(12, 0, 12, 0)
+            setOnClickListener {
+                floatingEnabled = false
+                saveMusicPrefs()
+                hideFloatingLyrics()
+            }
+        }
+
+        header.addView(titleTv)
+        header.addView(closeTv)
+
+        val lyricTv = TextView(this).apply {
+            text = currentLyric.ifBlank { "♪ أضف كلمات الأغنية من التطبيق" }
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setPadding(0, 6, 0, 0)
+        }
+        floatingLyricTv = lyricTv
+
+        container.addView(header)
+        container.addView(lyricTv)
+
+        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            layoutType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = 180
+        }
+
+        var initialY = 0
+        var touchY = 0f
+        container.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialY = params.y
+                    touchY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    params.y = (initialY + (event.rawY - touchY).toInt()).coerceAtLeast(40)
+                    try {
+                        windowManager.updateViewLayout(container, params)
+                    } catch (_: Exception) {
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        try {
+            windowManager.addView(container, params)
+            floatingView = container
+        } catch (_: Exception) {
+            floatingView = null
+        }
+    }
+
+    private fun hideFloatingLyrics() {
+        val v = floatingView ?: return
+        floatingView = null
+        floatingLyricTv = null
+        floatingTitleTv = null
+        try {
+            windowManager.removeView(v)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun startForegroundSafe(title: String) {
+        val openIntent = Intent(this, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notif = builder
+            .setContentTitle(title)
+            .setContentText("تشغيل الموسيقى وكلمات الأغنية")
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentIntent(pending)
+            .setOngoing(true)
+            .build()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "مشغّل الأغاني والكلمات",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(channel)
+        }
+    }
+}

@@ -269,6 +269,32 @@ class StudioLiveWallpaperService : WallpaperService() {
                         setShadowLayer(8f, 0f, 2f, Color.argb(170, 0, 0, 0))
                     }
                     canvas.drawText(dateStr, centerX, afterClockY, datePaint)
+                    afterClockY += 28f * scaleFactor
+                }
+
+                val musicPrefs = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
+                val showLyric = musicPrefs.getBoolean("isPlaying", false) || musicPrefs.getBoolean("floatingEnabled", false)
+                val lyricText = musicPrefs.getString("currentLyric", "") ?: ""
+                if (showLyric && lyricText.isNotBlank()) {
+                    val lyricPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.WHITE
+                        textSize = 15f * scaleFactor
+                        textAlign = Paint.Align.CENTER
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        setShadowLayer(10f, 0f, 2f, Color.argb(200, 0, 0, 0))
+                    }
+                    val tw = lyricPaint.measureText(lyricText).coerceAtMost(w * 0.82f)
+                    val rect = RectF(
+                        centerX - tw / 2f - 22f * scaleFactor,
+                        afterClockY - 18f * scaleFactor,
+                        centerX + tw / 2f + 22f * scaleFactor,
+                        afterClockY + 12f * scaleFactor
+                    )
+                    val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.argb(115, 16, 16, 26)
+                    }
+                    canvas.drawRoundRect(rect, 30f * scaleFactor, 30f * scaleFactor, pillBg)
+                    canvas.drawText(lyricText, centerX, afterClockY, lyricPaint)
                 }
             } finally {
                 if (canvas != null) {

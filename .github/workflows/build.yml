@@ -84,6 +84,7 @@ jobs:
           receiver = (
               '\n        <receiver'
               '\n            android:name=".StudioWidgetProvider"'
+              '\n            android:label="@string/clock_widget_label"'
               '\n            android:exported="true">'
               '\n            <intent-filter>'
               '\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />'
@@ -124,6 +125,71 @@ jobs:
           )
           if "LockOverlayService" not in text:
               text = text.replace("</application>", overlay_service + "    </application>", 1)
+
+
+          music_service = (
+              '\n        <service'
+              '\n            android:name=".MusicLyricsService"'
+              '\n            android:exported="false"'
+              '\n            android:foregroundServiceType="specialUse">'
+              '\n            <property'
+              '\n                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"'
+              '\n                android:value="Music playback and floating lyrics" />'
+              '\n        </service>\n'
+          )
+          if "MusicLyricsService" not in text:
+              text = text.replace("</application>", music_service + "    </application>", 1)
+
+          music_receiver = (
+              '\n        <receiver'
+              '\n            android:name=".MusicWidgetProvider"'
+              '\n            android:label="@string/music_widget_label"'
+              '\n            android:exported="true">'
+              '\n            <intent-filter>'
+              '\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />'
+              '\n                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_TOGGLE" />'
+              '\n                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_STOP" />'
+              '\n                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_REFRESH" />'
+              '\n            </intent-filter>'
+              '\n            <meta-data'
+              '\n                android:name="android.appwidget.provider"'
+              '\n                android:resource="@xml/music_widget_info" />'
+              '\n        </receiver>\n'
+          )
+          if "MusicWidgetProvider" not in text:
+              text = text.replace("</application>", music_receiver + "    </application>", 1)
+
+          robot_service = (
+              '\n        <service'
+              '\n            android:name=".RobotOverlayService"'
+              '\n            android:exported="false"'
+              '\n            android:foregroundServiceType="specialUse">'
+              '\n            <property'
+              '\n                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"'
+              '\n                android:value="Interactive roaming assistant overlay" />'
+              '\n        </service>\n'
+          )
+          if "RobotOverlayService" not in text:
+              text = text.replace("</application>", robot_service + "    </application>", 1)
+
+          memories_receiver = (
+              '\n        <receiver'
+              '\n            android:name=".MemoriesWidgetProvider"'
+              '\n            android:label="@string/memories_widget_label"'
+              '\n            android:exported="true">'
+              '\n            <intent-filter>'
+              '\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />'
+              '\n                <action android:name="com.example.home_lock_studio.MEMORIES_NEXT" />'
+              '\n                <action android:name="com.example.home_lock_studio.MEMORIES_PREV" />'
+              '\n                <action android:name="com.example.home_lock_studio.MEMORIES_REFRESH" />'
+              '\n            </intent-filter>'
+              '\n            <meta-data'
+              '\n                android:name="android.appwidget.provider"'
+              '\n                android:resource="@xml/memories_widget_info" />'
+              '\n        </receiver>\n'
+          )
+          if "MemoriesWidgetProvider" not in text:
+              text = text.replace("</application>", memories_receiver + "    </application>", 1)
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(text)

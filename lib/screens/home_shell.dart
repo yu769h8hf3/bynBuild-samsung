@@ -5,7 +5,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/app_models.dart';
 import '../services/storage_service.dart';
+import 'bot_screen.dart';
 import 'lock_studio_screen.dart';
+import 'music_screen.dart';
 import 'settings_screen.dart';
 import 'wallpapers_screen.dart';
 import 'widgets_screen.dart';
@@ -32,8 +34,11 @@ class _HomeShellState extends State<HomeShell> {
   bool _loading = true;
 
   List<WallpaperItem> _customWallpapers = [];
+  List<SongItem> _songs = [];
   LockScreenConfig _lockConfig = const LockScreenConfig();
   WidgetConfig _widgetConfig = const WidgetConfig();
+  MemoriesConfig _memoriesConfig = const MemoriesConfig();
+  RobotConfig _robotConfig = const RobotConfig();
 
   @override
   void initState() {
@@ -44,13 +49,19 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _loadAll() async {
     try {
       final customs = await widget.storage.loadCustomWallpapers();
+      final songs = await widget.storage.loadSongs();
       final lockCfg = await widget.storage.loadLockConfig();
       final widgetCfg = await widget.storage.loadWidgetConfig();
+      final memoriesCfg = await widget.storage.loadMemoriesConfig();
+      final robotCfg = await widget.storage.loadRobotConfig();
       if (mounted) {
         setState(() {
           _customWallpapers = customs;
+          _songs = songs;
           _lockConfig = lockCfg;
           _widgetConfig = widgetCfg;
+          _memoriesConfig = memoriesCfg;
+          _robotConfig = robotCfg;
           _loading = false;
         });
       }
@@ -124,6 +135,21 @@ class _HomeShellState extends State<HomeShell> {
     await widget.storage.saveWidgetConfig(cfg);
   }
 
+  Future<void> _saveMemoriesConfig(MemoriesConfig cfg) async {
+    setState(() => _memoriesConfig = cfg);
+    await widget.storage.saveMemoriesConfig(cfg);
+  }
+
+  Future<void> _saveRobotConfig(RobotConfig cfg) async {
+    setState(() => _robotConfig = cfg);
+    await widget.storage.saveRobotConfig(cfg);
+  }
+
+  Future<void> _saveSongs(List<SongItem> songs) async {
+    setState(() => _songs = songs);
+    await widget.storage.saveSongs(songs);
+  }
+
   void _useInLockStudio(WallpaperItem item) {
     final next = _lockConfig.copyWith(selectedWallpaperId: item.id);
     _saveLockConfig(next);
@@ -154,10 +180,21 @@ class _HomeShellState extends State<HomeShell> {
             onSaveConfig: _saveLockConfig,
             onAddFromGallery: _addFromGallery,
           ),
+          MusicScreen(
+            songs: _songs,
+            onSongsChanged: _saveSongs,
+          ),
           WidgetsScreen(
             config: _widgetConfig,
+            memoriesConfig: _memoriesConfig,
             accentColorValue: widget.homeSettings.accentColorValue,
             onSaveConfig: _saveWidgetConfig,
+            onSaveMemoriesConfig: _saveMemoriesConfig,
+          ),
+          BotScreen(
+            config: _robotConfig,
+            onSaveConfig: _saveRobotConfig,
+            onNavigateTab: (i) => setState(() => _index = i),
           ),
           SettingsScreen(
             settings: widget.homeSettings,
@@ -181,9 +218,19 @@ class _HomeShellState extends State<HomeShell> {
             label: 'القفل',
           ),
           NavigationDestination(
+            icon: Icon(Icons.music_note_outlined),
+            selectedIcon: Icon(Icons.music_note_rounded),
+            label: 'الأغاني',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.widgets_outlined),
             selectedIcon: Icon(Icons.widgets_rounded),
-            label: 'الويدجتس',
+            label: 'ويدجت',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.smart_toy_outlined),
+            selectedIcon: Icon(Icons.smart_toy_rounded),
+            label: 'البوت',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

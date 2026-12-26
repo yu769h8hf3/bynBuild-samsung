@@ -88,4 +88,60 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyHomeSettings, jsonEncode(settings.toJson()));
   }
+
+  static const _keySongs = 'studio_songs';
+
+  Future<List<SongItem>> loadSongs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keySongs);
+    if (raw == null || raw.isEmpty) return [];
+    final list = jsonDecode(raw) as List<dynamic>;
+    final items = <SongItem>[];
+    for (final e in list) {
+      final item = SongItem.fromJson(e as Map<String, dynamic>);
+      if (item.path.isNotEmpty && File(item.path).existsSync()) {
+        items.add(item);
+      }
+    }
+    return items;
+  }
+
+  Future<void> saveSongs(List<SongItem> songs) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keySongs,
+      jsonEncode(songs.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  static const _keyRobotConfig = 'robot_config';
+
+  Future<RobotConfig> loadRobotConfig() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyRobotConfig);
+    if (raw == null || raw.isEmpty) return const RobotConfig();
+    return RobotConfig.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  Future<void> saveRobotConfig(RobotConfig cfg) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyRobotConfig, jsonEncode(cfg.toJson()));
+  }
+
+  static const _keyMemoriesConfig = 'memories_config';
+
+  Future<MemoriesConfig> loadMemoriesConfig() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyMemoriesConfig);
+    if (raw == null || raw.isEmpty) return const MemoriesConfig();
+    final cfg = MemoriesConfig.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    return cfg.copyWith(
+      imagePaths: cfg.imagePaths.where((p) => File(p).existsSync()).toList(),
+    );
+  }
+
+  Future<void> saveMemoriesConfig(MemoriesConfig cfg) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyMemoriesConfig, jsonEncode(cfg.toJson()));
+  }
 }

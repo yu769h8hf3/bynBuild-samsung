@@ -305,6 +305,13 @@ class WidgetConfig {
   final String subtitle;
   final String logo;
   final String style;
+  final String clockLayout;
+  final String widgetAccentHex;
+  final String musicWidgetStyle;
+  final String? bgImagePath;
+  final double bgDim;
+  final String? musicBgImagePath;
+  final double musicBgDim;
   final bool showDate;
   final bool showBattery;
 
@@ -312,7 +319,14 @@ class WidgetConfig {
     this.title = 'ستايل هوم',
     this.subtitle = 'تخصيصك اليومي',
     this.logo = '✦',
-    this.style = 'dark',
+    this.style = 'transparent',
+    this.clockLayout = 'samsungTransparent',
+    this.widgetAccentHex = '#7C4DFF',
+    this.musicWidgetStyle = 'transparent',
+    this.bgImagePath,
+    this.bgDim = 0.30,
+    this.musicBgImagePath,
+    this.musicBgDim = 0.35,
     this.showDate = true,
     this.showBattery = true,
   });
@@ -322,6 +336,15 @@ class WidgetConfig {
     String? subtitle,
     String? logo,
     String? style,
+    String? clockLayout,
+    String? widgetAccentHex,
+    String? musicWidgetStyle,
+    String? bgImagePath,
+    bool clearBgImage = false,
+    double? bgDim,
+    String? musicBgImagePath,
+    bool clearMusicBgImage = false,
+    double? musicBgDim,
     bool? showDate,
     bool? showBattery,
   }) {
@@ -330,6 +353,15 @@ class WidgetConfig {
       subtitle: subtitle ?? this.subtitle,
       logo: logo ?? this.logo,
       style: style ?? this.style,
+      clockLayout: clockLayout ?? this.clockLayout,
+      widgetAccentHex: widgetAccentHex ?? this.widgetAccentHex,
+      musicWidgetStyle: musicWidgetStyle ?? this.musicWidgetStyle,
+      bgImagePath: clearBgImage ? null : (bgImagePath ?? this.bgImagePath),
+      bgDim: bgDim ?? this.bgDim,
+      musicBgImagePath: clearMusicBgImage
+          ? null
+          : (musicBgImagePath ?? this.musicBgImagePath),
+      musicBgDim: musicBgDim ?? this.musicBgDim,
       showDate: showDate ?? this.showDate,
       showBattery: showBattery ?? this.showBattery,
     );
@@ -340,6 +372,13 @@ class WidgetConfig {
         'subtitle': subtitle,
         'logo': logo,
         'style': style,
+        'clockLayout': clockLayout,
+        'widgetAccentHex': widgetAccentHex,
+        'musicWidgetStyle': musicWidgetStyle,
+        'bgImagePath': bgImagePath,
+        'bgDim': bgDim,
+        'musicBgImagePath': musicBgImagePath,
+        'musicBgDim': musicBgDim,
         'showDate': showDate,
         'showBattery': showBattery,
       };
@@ -349,7 +388,14 @@ class WidgetConfig {
       title: json['title'] as String? ?? 'ستايل هوم',
       subtitle: json['subtitle'] as String? ?? 'تخصيصك اليومي',
       logo: json['logo'] as String? ?? '✦',
-      style: json['style'] as String? ?? 'dark',
+      style: json['style'] as String? ?? 'transparent',
+      clockLayout: json['clockLayout'] as String? ?? 'samsungTransparent',
+      widgetAccentHex: json['widgetAccentHex'] as String? ?? '#7C4DFF',
+      musicWidgetStyle: json['musicWidgetStyle'] as String? ?? 'transparent',
+      bgImagePath: json['bgImagePath'] as String?,
+      bgDim: (json['bgDim'] as num?)?.toDouble() ?? 0.30,
+      musicBgImagePath: json['musicBgImagePath'] as String?,
+      musicBgDim: (json['musicBgDim'] as num?)?.toDouble() ?? 0.35,
       showDate: json['showDate'] as bool? ?? true,
       showBattery: json['showBattery'] as bool? ?? true,
     );
@@ -390,6 +436,143 @@ class HomeSettings {
       themeMode: json['themeMode'] as String? ?? 'dark',
       accentColorValue: (json['accentColorValue'] as num?)?.toInt() ?? 0xFF7C4DFF,
       gridPreset: json['gridPreset'] as String? ?? '4x6',
+    );
+  }
+}
+
+
+class SongItem {
+  final String id;
+  final String title;
+  final String path;
+  final String lyrics;
+
+  const SongItem({
+    required this.id,
+    required this.title,
+    required this.path,
+    this.lyrics = '',
+  });
+
+  SongItem copyWith({String? title, String? lyrics}) {
+    return SongItem(
+      id: id,
+      title: title ?? this.title,
+      path: path,
+      lyrics: lyrics ?? this.lyrics,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'path': path,
+        'lyrics': lyrics,
+      };
+
+  factory SongItem.fromJson(Map<String, dynamic> json) {
+    return SongItem(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? 'أغنية',
+      path: json['path'] as String? ?? '',
+      lyrics: json['lyrics'] as String? ?? '',
+    );
+  }
+}
+
+
+class RobotConfig {
+  final String name;
+  final String shape; // robot, anime_chibi, mecha, cat_bot, ghost, orb
+  final int colorValue;
+  final int bubbleBgValue;
+  final bool roaming;
+
+  const RobotConfig({
+    this.name = 'روبو',
+    this.shape = 'robot',
+    this.colorValue = 0xFF7C4DFF,
+    this.bubbleBgValue = 0xDD141422,
+    this.roaming = true,
+  });
+
+  RobotConfig copyWith({
+    String? name,
+    String? shape,
+    int? colorValue,
+    int? bubbleBgValue,
+    bool? roaming,
+  }) {
+    return RobotConfig(
+      name: name ?? this.name,
+      shape: shape ?? this.shape,
+      colorValue: colorValue ?? this.colorValue,
+      bubbleBgValue: bubbleBgValue ?? this.bubbleBgValue,
+      roaming: roaming ?? this.roaming,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'shape': shape,
+        'colorValue': colorValue,
+        'bubbleBgValue': bubbleBgValue,
+        'roaming': roaming,
+      };
+
+  factory RobotConfig.fromJson(Map<String, dynamic> json) {
+    return RobotConfig(
+      name: json['name'] as String? ?? 'روبو',
+      shape: json['shape'] as String? ?? 'robot',
+      colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFF7C4DFF,
+      bubbleBgValue: (json['bubbleBgValue'] as num?)?.toInt() ?? 0xDD141422,
+      roaming: json['roaming'] as bool? ?? true,
+    );
+  }
+}
+
+
+class MemoriesConfig {
+  final String title;
+  final String style; // transparent, clear_glass, glass, dark
+  final int intervalMinutes; // 0 = manual, 5, 15, 30, 60, 1440
+  final List<String> imagePaths;
+
+  const MemoriesConfig({
+    this.title = 'ذكرياتي',
+    this.style = 'transparent',
+    this.intervalMinutes = 30,
+    this.imagePaths = const [],
+  });
+
+  MemoriesConfig copyWith({
+    String? title,
+    String? style,
+    int? intervalMinutes,
+    List<String>? imagePaths,
+  }) {
+    return MemoriesConfig(
+      title: title ?? this.title,
+      style: style ?? this.style,
+      intervalMinutes: intervalMinutes ?? this.intervalMinutes,
+      imagePaths: imagePaths ?? this.imagePaths,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'style': style,
+        'intervalMinutes': intervalMinutes,
+        'imagePaths': imagePaths,
+      };
+
+  factory MemoriesConfig.fromJson(Map<String, dynamic> json) {
+    final rawList = json['imagePaths'] as List<dynamic>? ?? [];
+    return MemoriesConfig(
+      title: json['title'] as String? ?? 'ذكرياتي',
+      style: json['style'] as String? ?? 'transparent',
+      intervalMinutes: (json['intervalMinutes'] as num?)?.toInt() ?? 30,
+      imagePaths: rawList.map((e) => e.toString()).toList(),
     );
   }
 }
