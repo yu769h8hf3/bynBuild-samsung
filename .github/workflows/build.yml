@@ -60,18 +60,17 @@ jobs:
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS",
           ]
-          missing_tags = []
+          # Remove any existing duplicates (even if misplaced inside <application>)
           for p in perms:
-              if p not in text:
-                  missing_tags.append(f'    <uses-permission android:name="{p}" />')
+              text = re.sub(rf'\s*<uses-permission\s+android:name="{re.escape(p)}"\s*/?>', '', text)
 
-          # Insert permissions directly inside <manifest ...> BEFORE <application>
-          if missing_tags:
-              m = re.search(r'<manifest\b[^>]*>', text)
-              if not m:
-                  raise RuntimeError("Could not find <manifest> opening tag in AndroidManifest.xml")
-              insert_pos = m.end()
-              text = text[:insert_pos] + "\n" + "\n".join(missing_tags) + "\n" + text[insert_pos:]
+          # Insert each permission EXACTLY ONCE directly inside <manifest ...> BEFORE <application>
+          perm_tags = [f'    <uses-permission android:name="{p}" />' for p in perms]
+          m = re.search(r'<manifest\b[^>]*>', text)
+          if not m:
+              raise RuntimeError("Could not find <manifest> opening tag in AndroidManifest.xml")
+          insert_pos = m.end()
+          text = text[:insert_pos] + "\n" + "\n".join(perm_tags) + "\n" + text[insert_pos:]
 
           # 2. Merge Samsung <queries> packages into existing <queries> block (avoids duplicate <queries>)
           samsung_pkgs = [
