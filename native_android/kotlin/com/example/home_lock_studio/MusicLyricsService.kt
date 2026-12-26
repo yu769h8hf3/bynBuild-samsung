@@ -145,7 +145,7 @@ class MusicLyricsService : Service() {
         player = MediaPlayer().apply {
             setDataSource(path)
             setOnCompletionListener {
-                this@MusicLyricsService.isPlaying = false
+                MusicLyricsService.isPlaying = false
                 positionMs = 0
                 saveMusicPrefs()
                 if (!floatingEnabled) {
