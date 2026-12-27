@@ -289,9 +289,12 @@ class NativeBridge {
     }
   }
 
-  static Future<String?> startVoiceInput() async {
+  static Future<String?> startVoiceInput({String? lang, String? prompt}) async {
     try {
-      return await _channel.invokeMethod<String>('startVoiceInput');
+      return await _channel.invokeMethod<String>('startVoiceInput', {
+        if (lang != null) 'lang': lang,
+        if (prompt != null) 'prompt': prompt,
+      });
     } catch (_) {
       return null;
     }
@@ -315,5 +318,150 @@ class NativeBridge {
   static Future<bool> requestPinMemoriesWidget() async {
     final ok = await _channel.invokeMethod<bool>('requestPinMemoriesWidget');
     return ok ?? false;
+  }
+
+  static Future<void> setLyricOffset(int offsetMs) async {
+    await _channel.invokeMethod<void>('setLyricOffset', {'offsetMs': offsetMs});
+  }
+
+  static Future<void> setFloatingTransparent(bool transparent) async {
+    await _channel.invokeMethod<void>('setFloatingTransparent', {'transparent': transparent});
+  }
+
+  static Future<void> setRepeatMode(String mode) async {
+    await _channel.invokeMethod<void>('setRepeatMode', {'mode': mode});
+  }
+
+  static Future<void> openAudioOutput() async {
+    try {
+      await _channel.invokeMethod<void>('openAudioOutput');
+    } catch (_) {}
+  }
+
+  static Future<void> botSpeak(String text, {String? lang}) async {
+    try {
+      await _channel.invokeMethod<void>('botSpeak', {
+        'text': text,
+        if (lang != null) 'lang': lang,
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> botStopSpeak() async {
+    try {
+      await _channel.invokeMethod<void>('botStopSpeak');
+    } catch (_) {}
+  }
+
+  static Future<String> extractEmbeddedLyrics(String path) async {
+    try {
+      return await _channel.invokeMethod<String>('extractEmbeddedLyrics', {'path': path}) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<List<Map<String, String>>> scanDeviceSongs() async {
+    final raw = await _channel.invokeMethod<List<dynamic>>('scanDeviceSongs');
+    if (raw == null) return [];
+    final out = <Map<String, String>>[];
+    for (final item in raw) {
+      if (item is Map) {
+        out.add({
+          'title': item['title']?.toString() ?? 'أغنية',
+          'path': item['path']?.toString() ?? '',
+          'lyrics': item['lyrics']?.toString() ?? '',
+        });
+      }
+    }
+    return out;
+  }
+
+  static Future<List<Map<String, String>>> scanDevicePhotos() async {
+    final raw = await _channel.invokeMethod<List<dynamic>>('scanDevicePhotos');
+    if (raw == null) return [];
+    final out = <Map<String, String>>[];
+    for (final item in raw) {
+      if (item is Map) {
+        out.add({
+          'title': item['title']?.toString() ?? 'صورة',
+          'path': item['path']?.toString() ?? '',
+        });
+      }
+    }
+    return out;
+  }
+
+  static Future<List<Map<String, String>>> scanDeviceVideos() async {
+    final raw = await _channel.invokeMethod<List<dynamic>>('scanDeviceVideos');
+    if (raw == null) return [];
+    final out = <Map<String, String>>[];
+    for (final item in raw) {
+      if (item is Map) {
+        out.add({
+          'title': item['title']?.toString() ?? 'فيديو',
+          'path': item['path']?.toString() ?? '',
+          'durationMs': item['durationMs']?.toString() ?? '0',
+        });
+      }
+    }
+    return out;
+  }
+
+  static Future<void> openVideoEditor(String path, String title) async {
+    await _channel.invokeMethod<void>('openVideoEditor', {
+      'path': path,
+      'title': title,
+    });
+  }
+
+  static Future<String> translateText({
+    required String text,
+    required String source,
+    required String target,
+  }) async {
+    return await _channel.invokeMethod<String>('translateText', {
+          'text': text,
+          'source': source,
+          'target': target,
+        }) ??
+        '';
+  }
+
+  static Future<List<String>> translateLines({
+    required List<String> lines,
+    required String source,
+    required String target,
+  }) async {
+    final raw = await _channel.invokeMethod<List<dynamic>>('translateLines', {
+      'lines': lines,
+      'source': source,
+      'target': target,
+    });
+    return raw?.map((e) => e.toString()).toList() ?? [];
+  }
+
+  static Future<bool> downloadTranslationModel(String lang) async {
+    return await _channel.invokeMethod<bool>('downloadTranslationModel', {
+          'lang': lang,
+        }) ??
+        false;
+  }
+
+  static Future<bool> deleteTranslationModel(String lang) async {
+    return await _channel.invokeMethod<bool>('deleteTranslationModel', {
+          'lang': lang,
+        }) ??
+        false;
+  }
+
+  static Future<List<String>> getDownloadedTranslationModels() async {
+    try {
+      final raw = await _channel
+          .invokeMethod<List<dynamic>>('getDownloadedTranslationModels');
+      return raw?.map((e) => e.toString()).toList() ?? [];
+    } catch (_) {
+      return [];
+    }
   }
 }

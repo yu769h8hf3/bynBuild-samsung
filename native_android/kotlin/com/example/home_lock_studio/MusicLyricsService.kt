@@ -33,6 +33,9 @@ class MusicLyricsService : Service() {
         const val ACTION_STOP = "com.example.home_lock_studio.MUSIC_STOP"
         const val ACTION_SEEK = "com.example.home_lock_studio.MUSIC_SEEK"
         const val ACTION_FLOATING = "com.example.home_lock_studio.MUSIC_FLOATING"
+        const val ACTION_OFFSET = "com.example.home_lock_studio.MUSIC_OFFSET"
+        const val ACTION_STYLE = "com.example.home_lock_studio.MUSIC_STYLE"
+        const val ACTION_REPEAT = "com.example.home_lock_studio.MUSIC_REPEAT"
         const val CHANNEL_ID = "music_lyrics_channel"
         const val NOTIF_ID = 4402
 
@@ -42,6 +45,10 @@ class MusicLyricsService : Service() {
         @Volatile var currentTitle: String = ""
         @Volatile var currentLyric: String = ""
         @Volatile var floatingEnabled: Boolean = false
+        @Volatile var floatingTransparent: Boolean = true
+        @Volatile var lyricOffsetMs: Int = 0
+        @Volatile var repeatMode: String = "off" // off, one, all
+        @Volatile var completedSeq: Int = 0
     }
 
     private data class LyricLine(val timeMs: Int, val text: String)
@@ -113,6 +120,21 @@ class MusicLyricsService : Service() {
                     hideFloatingLyrics()
                 }
             }
+            ACTION_OFFSET -> {
+                lyricOffsetMs = intent.getIntExtra("offsetMs", 0).coerceIn(-10000, 10000)
+                updateCurrentLyric()
+            }
+            ACTION_STYLE -> {
+                floatingTransparent = intent.getBooleanExtra("transparent", true)
+                applyFloatingStyle()
+            }
+            ACTION_REPEAT -> {
+                repeatMode = intent.getStringExtra("mode") ?: "off"
+                try {
+                    player?.isLooping = (repeatMode == "one")
+                } catch (_: Exception) {
+                }
+            }
             ACTION_STOP -> {
                 stopPlayback()
                 hideFloatingLyrics()
@@ -144,12 +166,20 @@ class MusicLyricsService : Service() {
 
         player = MediaPlayer().apply {
             setDataSource(path)
+            isLooping = (repeatMode == "one")
             setOnCompletionListener {
-                MusicLyricsService.isPlaying = false
-                positionMs = 0
-                saveMusicPrefs()
-                if (!floatingEnabled) {
-                    stopSelf()
+                if (repeatMode == "one") {
+                    try {
+                        seekTo(0)
+                        start()
+                        MusicLyricsService.isPlaying = true
+                    } catch (_: Exception) {
+                    }
+                } else {
+                    MusicLyricsService.isPlaying = false
+                    positionMs = 0
+                    completedSeq++
+                    saveMusicPrefs()
                 }
             }
             prepare()
@@ -236,13 +266,15 @@ class MusicLyricsService : Service() {
         if (lyricsLines.isEmpty()) {
             currentLyric = ""
         } else if (hasTimestamps) {
+            val effPos = (positionMs + lyricOffsetMs).coerceAtLeast(0)
             var active = lyricsLines.first().text
             for (line in lyricsLines) {
-                if (positionMs >= line.timeMs) active = line.text else break
+                if (effPos >= line.timeMs) active = line.text else break
             }
             currentLyric = active
         } else if (durationMs > 0) {
-            val idx = ((positionMs.toFloat() / durationMs) * lyricsLines.size)
+            val effPos = (positionMs + lyricOffsetMs).coerceIn(0, durationMs)
+            val idx = ((effPos.toFloat() / durationMs) * lyricsLines.size)
                 .toInt()
                 .coerceIn(0, lyricsLines.lastIndex)
             currentLyric = lyricsLines[idx].text
@@ -339,6 +371,7 @@ class MusicLyricsService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
+        applyFloatingStyle()
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -377,6 +410,26 @@ class MusicLyricsService : Service() {
             floatingView = container
         } catch (_: Exception) {
             floatingView = null
+        }
+    }
+
+    private fun applyFloatingStyle() {
+        val v = floatingView as? LinearLayout ?: return
+        if (floatingTransparent) {
+            v.background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = 32f
+            }
+            floatingLyricTv?.setShadowLayer(8f, 0f, 2f, Color.argb(210, 0, 0, 0))
+            floatingTitleTv?.setShadowLayer(6f, 0f, 1f, Color.argb(190, 0, 0, 0))
+        } else {
+            v.background = GradientDrawable().apply {
+                setColor(Color.argb(185, 16, 16, 26))
+                cornerRadius = 42f
+                setStroke(2, Color.argb(110, 124, 77, 255))
+            }
+            floatingLyricTv?.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+            floatingTitleTv?.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
         }
     }
 

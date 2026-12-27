@@ -4,6 +4,7 @@ import '../models/app_models.dart';
 import '../services/native_bridge.dart';
 import '../services/wallpaper_renderer.dart';
 import '../widgets/wallpaper_canvas.dart';
+import 'studio_media_view.dart';
 
 class WallpapersScreen extends StatefulWidget {
   final List<WallpaperItem> customWallpapers;
@@ -25,6 +26,7 @@ class WallpapersScreen extends StatefulWidget {
 
 class _WallpapersScreenState extends State<WallpapersScreen> {
   String _filter = 'all';
+  int _studioTab = 0;
 
   List<WallpaperItem> get _filteredItems {
     final all = [
@@ -85,6 +87,35 @@ class _WallpapersScreenState extends State<WallpapersScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(
+                  value: 0,
+                  icon: Icon(Icons.wallpaper_rounded, size: 17),
+                  label: Text('الخلفيات', style: TextStyle(fontSize: 12)),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  icon: Icon(Icons.photo_library_rounded, size: 17),
+                  label: Text('صور الجهاز', style: TextStyle(fontSize: 12)),
+                ),
+                ButtonSegment(
+                  value: 2,
+                  icon: Icon(Icons.video_library_rounded, size: 17),
+                  label: Text('الفيديوهات', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+              selected: {_studioTab},
+              onSelectionChanged: (s) => setState(() => _studioTab = s.first),
+            ),
+          ),
+          if (_studioTab == 1)
+            const Expanded(child: DevicePhotosView())
+          else if (_studioTab == 2)
+            const Expanded(child: DeviceVideosView())
+          else ...[
           SizedBox(
             height: 50,
             child: ListView(
@@ -138,6 +169,7 @@ class _WallpapersScreenState extends State<WallpapersScreen> {
                     },
                   ),
           ),
+          ],
         ],
       ),
     );

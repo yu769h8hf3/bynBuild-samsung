@@ -36,6 +36,7 @@ class _BotScreenState extends State<BotScreen> {
   bool _robotRunning = false;
   bool _busy = false;
   bool _showCustomize = false;
+  bool _voiceReplyEnabled = true;
   int _tick = 0;
   Timer? _animTimer;
 
@@ -291,6 +292,9 @@ class _BotScreenState extends State<BotScreen> {
     }
 
     _addMsg(reply, false);
+    if (_voiceReplyEnabled) {
+      await NativeBridge.botSpeak(reply);
+    }
     if (_robotRunning) {
       await NativeBridge.robotSay(reply);
     }
@@ -306,6 +310,14 @@ class _BotScreenState extends State<BotScreen> {
       appBar: AppBar(
         title: Text('${_cfg.name} • بوت الشاشة'),
         actions: [
+          IconButton(
+            tooltip: _voiceReplyEnabled ? 'كتم صوت البوت' : 'تشغيل صوت البوت',
+            icon: Icon(_voiceReplyEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+            onPressed: () {
+              setState(() => _voiceReplyEnabled = !_voiceReplyEnabled);
+              if (!_voiceReplyEnabled) NativeBridge.botStopSpeak();
+            },
+          ),
           IconButton(
             tooltip: 'تخصيص الشكل واللون',
             icon: Icon(_showCustomize ? Icons.close : Icons.palette_outlined),

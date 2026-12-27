@@ -59,6 +59,10 @@ jobs:
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS",
+              "android.permission.READ_MEDIA_AUDIO",
+              "android.permission.READ_MEDIA_IMAGES",
+              "android.permission.READ_MEDIA_VIDEO",
+              "android.permission.READ_EXTERNAL_STORAGE",
           ]
           # Remove any existing duplicates (even if misplaced inside <application>)
           for p in perms:
@@ -175,6 +179,11 @@ jobs:
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Music playback and floating lyrics" />
             </service>''',
+              "VideoEditorActivity": '''
+            <activity
+            android:name=".VideoEditorActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />''',
               "RobotOverlayService": '''
             <service
             android:name=".RobotOverlayService"
@@ -212,6 +221,16 @@ jobs:
                   g = re.sub(r'targetSdkVersion\s+flutter\.targetSdkVersion', 'targetSdkVersion 35', g)
                   g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 21', g)
                   g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 21', g)
+                  if "com.google.mlkit:translate" not in g:
+                      dep_line = (
+                          '    implementation("com.google.mlkit:translate:17.0.3")\n'
+                          if gp.endswith(".kts")
+                          else "    implementation 'com.google.mlkit:translate:17.0.3'\n"
+                      )
+                      if re.search(r'dependencies\s*\{', g):
+                          g = re.sub(r'(dependencies\s*\{\s*\n?)', r'\1' + dep_line, g, count=1)
+                      else:
+                          g += "\ndependencies {\n" + dep_line + "}\n"
                   with open(gp, "w", encoding="utf-8") as f:
                       f.write(g)
           PY

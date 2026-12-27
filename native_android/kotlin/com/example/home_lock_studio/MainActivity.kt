@@ -1,6 +1,8 @@
 package com.example.home_lock_studio
 
+import android.Manifest
 import android.app.Activity
+import android.provider.MediaStore
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -14,6 +16,8 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,6 +29,14 @@ class MainActivity : FlutterActivity() {
     private var pendingAudioResult: MethodChannel.Result? = null
     private val voiceReq = 7302
     private var pendingVoiceResult: MethodChannel.Result? = null
+    private val audioPermReq = 7303
+    private var pendingScanResult: MethodChannel.Result? = null
+    private val imgPermReq = 7304
+    private var pendingImgResult: MethodChannel.Result? = null
+    private val vidPermReq = 7305
+    private var pendingVidResult: MethodChannel.Result? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
 
     private val samsungPackages = listOf(
         "com.samsung.android.goodlock",
@@ -36,6 +48,19 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        try {
+            tts = TextToSpeech(this) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val res = tts?.setLanguage(Locale("ar"))
+                    ttsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED)
+                    if (!ttsReady) {
+                        tts?.setLanguage(Locale.getDefault())
+                        ttsReady = true
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
@@ -224,6 +249,10 @@ class MainActivity : FlutterActivity() {
                                 "durationMs" to MusicLyricsService.durationMs,
                                 "title" to MusicLyricsService.currentTitle,
                                 "currentLyric" to MusicLyricsService.currentLyric,
+                                "lyricOffsetMs" to MusicLyricsService.lyricOffsetMs,
+                                "floatingTransparent" to MusicLyricsService.floatingTransparent,
+                                "repeatMode" to MusicLyricsService.repeatMode,
+                                "completedSeq" to MusicLyricsService.completedSeq,
                                 "floatingEnabled" to MusicLyricsService.floatingEnabled
                             )
                         )
@@ -419,11 +448,14 @@ class MainActivity : FlutterActivity() {
 
                     "startVoiceInput" -> {
                         try {
+                            val lang = call.argument<String>("lang") ?: "ar-EG"
+                            val prompt = call.argument<String>("prompt") ?: "اتكلم مع روبوت ستايل هوم..."
                             pendingVoiceResult = result
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "اتكلم مع روبوت ستايل هوم...")
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
                             }
                             @Suppress("DEPRECATION")
                             startActivityForResult(intent, voiceReq)
@@ -467,6 +499,199 @@ class MainActivity : FlutterActivity() {
                             }
                         } else {
                             result.success(false)
+                        }
+                    }
+
+                    "setLyricOffset" -> {
+                        val ms = call.argument<Number>("offsetMs")?.toInt() ?: 0
+                        val intent = Intent(this, MusicLyricsService::class.java).apply {
+                            action = MusicLyricsService.ACTION_OFFSET
+                            putExtra("offsetMs", ms)
+                        }
+                        try { startService(intent) } catch (_: Exception) {}
+                        result.success(true)
+                    }
+
+                    "setFloatingTransparent" -> {
+                        val trans = call.argument<Boolean>("transparent") ?: true
+                        val intent = Intent(this, MusicLyricsService::class.java).apply {
+                            action = MusicLyricsService.ACTION_STYLE
+                            putExtra("transparent", trans)
+                        }
+                        try { startService(intent) } catch (_: Exception) {}
+                        result.success(true)
+                    }
+
+                    "setRepeatMode" -> {
+                        val mode = call.argument<String>("mode") ?: "off"
+                        val intent = Intent(this, MusicLyricsService::class.java).apply {
+                            action = MusicLyricsService.ACTION_REPEAT
+                            putExtra("mode", mode)
+                        }
+                        try { startService(intent) } catch (_: Exception) {}
+                        result.success(true)
+                    }
+
+                    "openAudioOutput" -> {
+                        try {
+                            val panelIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                Intent("com.android.settings.panel.action.VOLUME")
+                            } else {
+                                Intent(Settings.ACTION_SOUND_SETTINGS)
+                            }
+                            startActivity(panelIntent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            try {
+                                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                result.success(true)
+                            } catch (e: Exception) {
+                                result.error("AUDIO_ERR", e.localizedMessage, null)
+                            }
+                        }
+                    }
+
+                    "botSpeak" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val lang = call.argument<String>("lang")
+                        if (text.isNotBlank() && ttsReady) {
+                            try {
+                                if (!lang.isNullOrBlank()) {
+                                    val locale = Locale.forLanguageTag(lang)
+                                    val chk = tts?.setLanguage(locale)
+                                    if (chk == TextToSpeech.LANG_MISSING_DATA || chk == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                        tts?.setLanguage(Locale("ar"))
+                                    }
+                                } else {
+                                    tts?.setLanguage(Locale("ar"))
+                                }
+                            } catch (_: Exception) {
+                            }
+                            val clean = text.replace(Regex("[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF]+"), "").trim()
+                            if (clean.isNotEmpty()) {
+                                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "bot_reply")
+                            }
+                        }
+                        result.success(true)
+                    }
+
+                    "botStopSpeak" -> {
+                        tts?.stop()
+                        result.success(true)
+                    }
+
+                    "extractEmbeddedLyrics" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        val file = File(path)
+                        val lyrics = if (file.exists()) EmbeddedLyricsExtractor.extract(file) else ""
+                        result.success(lyrics)
+                    }
+
+                    "scanDeviceSongs" -> {
+                        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Manifest.permission.READ_MEDIA_AUDIO
+                        } else {
+                            Manifest.permission.READ_EXTERNAL_STORAGE
+                        }
+                        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) {
+                            performDeviceSongScan(result)
+                        } else {
+                            pendingScanResult = result
+                            requestPermissions(arrayOf(perm), audioPermReq)
+                        }
+                    }
+
+                    "scanDevicePhotos" -> {
+                        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Manifest.permission.READ_MEDIA_IMAGES
+                        } else {
+                            Manifest.permission.READ_EXTERNAL_STORAGE
+                        }
+                        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) {
+                            performPhotoScan(result)
+                        } else {
+                            pendingImgResult = result
+                            requestPermissions(arrayOf(perm), imgPermReq)
+                        }
+                    }
+
+                    "scanDeviceVideos" -> {
+                        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Manifest.permission.READ_MEDIA_VIDEO
+                        } else {
+                            Manifest.permission.READ_EXTERNAL_STORAGE
+                        }
+                        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) {
+                            performVideoScan(result)
+                        } else {
+                            pendingVidResult = result
+                            requestPermissions(arrayOf(perm), vidPermReq)
+                        }
+                    }
+
+                    "translateText" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val source = call.argument<String>("source") ?: "en"
+                        val target = call.argument<String>("target") ?: "ar"
+                        OfflineTranslator.translate(
+                            text = text,
+                            sourceCode = source,
+                            targetCode = target,
+                            onSuccess = { tr -> runOnUiThread { result.success(tr) } },
+                            onError = { err -> runOnUiThread { result.error("TRANSLATE_ERR", err, null) } }
+                        )
+                    }
+
+                    "translateLines" -> {
+                        val lines = call.argument<List<String>>("lines") ?: emptyList()
+                        val source = call.argument<String>("source") ?: "en"
+                        val target = call.argument<String>("target") ?: "ar"
+                        OfflineTranslator.translateLines(
+                            lines = lines,
+                            sourceCode = source,
+                            targetCode = target,
+                            onSuccess = { list -> runOnUiThread { result.success(list) } },
+                            onError = { err -> runOnUiThread { result.error("TRANSLATE_ERR", err, null) } }
+                        )
+                    }
+
+                    "downloadTranslationModel" -> {
+                        val lang = call.argument<String>("lang") ?: "en"
+                        OfflineTranslator.downloadModel(
+                            langCode = lang,
+                            onSuccess = { runOnUiThread { result.success(true) } },
+                            onError = { err -> runOnUiThread { result.error("MODEL_ERR", err, null) } }
+                        )
+                    }
+
+                    "deleteTranslationModel" -> {
+                        val lang = call.argument<String>("lang") ?: "en"
+                        OfflineTranslator.deleteModel(
+                            langCode = lang,
+                            onSuccess = { runOnUiThread { result.success(true) } },
+                            onError = { err -> runOnUiThread { result.error("MODEL_ERR", err, null) } }
+                        )
+                    }
+
+                    "getDownloadedTranslationModels" -> {
+                        OfflineTranslator.getDownloadedModels(
+                            onSuccess = { list -> runOnUiThread { result.success(list) } },
+                            onError = { err -> runOnUiThread { result.error("MODEL_ERR", err, null) } }
+                        )
+                    }
+
+                    "openVideoEditor" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        val title = call.argument<String>("title") ?: "فيديو"
+                        try {
+                            val intent = Intent(this, VideoEditorActivity::class.java).apply {
+                                putExtra("path", path)
+                                putExtra("title", title)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("VIDEO_ERR", e.localizedMessage, null)
                         }
                     }
 
@@ -530,8 +755,15 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     val title = displayName.substringBeforeLast(".")
+                    val embeddedLyrics = EmbeddedLyricsExtractor.extract(dest)
                     runOnUiThread {
-                        res?.success(mapOf("path" to dest.absolutePath, "title" to title))
+                        res?.success(
+                            mapOf(
+                                "path" to dest.absolutePath,
+                                "title" to title,
+                                "lyrics" to embeddedLyrics
+                            )
+                        )
                     }
                 } catch (e: Exception) {
                     runOnUiThread {
@@ -586,5 +818,190 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             false
         }
+    }
+
+    override fun onDestroy() {
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == imgPermReq) {
+            val res = pendingImgResult
+            pendingImgResult = null
+            if (res == null) return
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                performPhotoScan(res)
+            } else {
+                res.error("PERMISSION_DENIED", "يرجى السماح بالوصول للصور", null)
+            }
+            return
+        }
+        if (requestCode == vidPermReq) {
+            val res = pendingVidResult
+            pendingVidResult = null
+            if (res == null) return
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                performVideoScan(res)
+            } else {
+                res.error("PERMISSION_DENIED", "يرجى السماح بالوصول للفيديوهات", null)
+            }
+            return
+        }
+        if (requestCode == audioPermReq) {
+            val res = pendingScanResult
+            pendingScanResult = null
+            if (res == null) return
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                performDeviceSongScan(res)
+            } else {
+                res.error("PERMISSION_DENIED", "يرجى السماح بالوصول للملفات الصوتية لاستيراد الأغاني", null)
+            }
+        }
+    }
+
+    private fun performDeviceSongScan(result: MethodChannel.Result) {
+        Thread {
+            try {
+                val found = mutableListOf<Map<String, String>>()
+                val seenPaths = mutableSetOf<String>()
+                val projection = arrayOf(
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.DISPLAY_NAME,
+                    MediaStore.Audio.Media.DATA,
+                    MediaStore.Audio.Media.IS_MUSIC
+                )
+                val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+                val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+                contentResolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    selection,
+                    null,
+                    sortOrder
+                )?.use { cursor ->
+                    val titleIdx = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
+                    val nameIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+                    val dataIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+                    while (cursor.moveToNext()) {
+                        val path = if (dataIdx >= 0) cursor.getString(dataIdx) else null
+                        if (path.isNullOrBlank() || !seenPaths.add(path)) continue
+                        val file = File(path)
+                        if (!file.exists() || !file.canRead()) continue
+                        val rawTitle = if (titleIdx >= 0) cursor.getString(titleIdx) else null
+                        val dispName = if (nameIdx >= 0) cursor.getString(nameIdx) else null
+                        val title = when {
+                            !rawTitle.isNullOrBlank() && rawTitle != "<unknown>" -> rawTitle
+                            !dispName.isNullOrBlank() -> dispName.substringBeforeLast(".")
+                            else -> file.nameWithoutExtension
+                        }
+                        val lyrics = EmbeddedLyricsExtractor.extract(file)
+                        found.add(
+                            mapOf(
+                                "title" to title,
+                                "path" to path,
+                                "lyrics" to lyrics
+                            )
+                        )
+                    }
+                }
+                runOnUiThread { result.success(found) }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    result.error("SCAN_ERROR", e.localizedMessage ?: "تعذّر قراءة أغاني الجهاز", null)
+                }
+            }
+        }.start()
+    }
+
+    private fun performPhotoScan(result: MethodChannel.Result) {
+        Thread {
+            try {
+                val found = mutableListOf<Map<String, String>>()
+                val projection = arrayOf(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.DATA,
+                    MediaStore.Images.Media.DATE_ADDED
+                )
+                contentResolver.query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    "${MediaStore.Images.Media.DATE_ADDED} DESC"
+                )?.use { cursor ->
+                    val nameIdx = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                    val dataIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
+                    while (cursor.moveToNext() && found.size < 250) {
+                        val path = if (dataIdx >= 0) cursor.getString(dataIdx) else null
+                        if (path.isNullOrBlank()) continue
+                        val file = File(path)
+                        if (!file.exists() || !file.canRead()) continue
+                        val title = (if (nameIdx >= 0) cursor.getString(nameIdx) else null) ?: file.name
+                        found.add(mapOf("title" to title, "path" to path))
+                    }
+                }
+                runOnUiThread { result.success(found) }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    result.error("PHOTO_SCAN_ERR", e.localizedMessage ?: "تعذّر قراءة الصور", null)
+                }
+            }
+        }.start()
+    }
+
+    private fun performVideoScan(result: MethodChannel.Result) {
+        Thread {
+            try {
+                val found = mutableListOf<Map<String, String>>()
+                val projection = arrayOf(
+                    MediaStore.Video.Media.TITLE,
+                    MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.DATA,
+                    MediaStore.Video.Media.DURATION
+                )
+                contentResolver.query(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    null,
+                    null,
+                    "${MediaStore.Video.Media.DATE_ADDED} DESC"
+                )?.use { cursor ->
+                    val titleIdx = cursor.getColumnIndex(MediaStore.Video.Media.TITLE)
+                    val nameIdx = cursor.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME)
+                    val dataIdx = cursor.getColumnIndex(MediaStore.Video.Media.DATA)
+                    val durIdx = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
+                    while (cursor.moveToNext() && found.size < 150) {
+                        val path = if (dataIdx >= 0) cursor.getString(dataIdx) else null
+                        if (path.isNullOrBlank()) continue
+                        val file = File(path)
+                        if (!file.exists() || !file.canRead()) continue
+                        val rawTitle = if (titleIdx >= 0) cursor.getString(titleIdx) else null
+                        val dispName = if (nameIdx >= 0) cursor.getString(nameIdx) else null
+                        val title = when {
+                            !rawTitle.isNullOrBlank() -> rawTitle
+                            !dispName.isNullOrBlank() -> dispName.substringBeforeLast(".")
+                            else -> file.nameWithoutExtension
+                        }
+                        val durMs = if (durIdx >= 0) cursor.getLong(durIdx) else 0L
+                        found.add(mapOf("title" to title, "path" to path, "durationMs" to durMs.toString()))
+                    }
+                }
+                runOnUiThread { result.success(found) }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    result.error("VIDEO_SCAN_ERR", e.localizedMessage ?: "تعذّر قراءة الفيديوهات", null)
+                }
+            }
+        }.start()
     }
 }
