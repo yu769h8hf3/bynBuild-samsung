@@ -133,8 +133,7 @@ class MainActivity : FlutterActivity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 4) }
         val input = EditText(this).apply { hint = "اكتب مهمة جديدة" }
         list.addView(input)
-        val taskText = if (tasks.isEmpty()) "لا توجد مهام محفوظة حالياً" else tasks.joinToString("
-") { "• $it" }
+        val taskText = if (tasks.isEmpty()) "لا توجد مهام محفوظة حالياً" else tasks.joinToString("\n") { "• $it" }
         val current = android.widget.TextView(this).apply { text = taskText; textSize = 15f; setPadding(0, 12, 0, 12) }
         list.addView(current)
         AlertDialog.Builder(this)
