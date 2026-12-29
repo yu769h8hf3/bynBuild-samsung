@@ -68,6 +68,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     NativeBridge.setVoiceTranscriptHandler(null);
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -200,12 +201,6 @@ class _HomeShellState extends State<HomeShell> {
         curve: Curves.easeOutCubic,
       );
     }
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
   }
 
   @override
