@@ -430,22 +430,26 @@ class HomeSettings {
   final String themeMode;
   final int accentColorValue;
   final String gridPreset;
+  final String appLocale; // ar, en, ja, zh, ko
 
   const HomeSettings({
     this.themeMode = 'dark',
-    this.accentColorValue = 0xFF7C4DFF,
+    this.accentColorValue = 0xFFA855F7,
     this.gridPreset = '4x6',
+    this.appLocale = 'ar',
   });
 
   HomeSettings copyWith({
     String? themeMode,
     int? accentColorValue,
     String? gridPreset,
+    String? appLocale,
   }) {
     return HomeSettings(
       themeMode: themeMode ?? this.themeMode,
       accentColorValue: accentColorValue ?? this.accentColorValue,
       gridPreset: gridPreset ?? this.gridPreset,
+      appLocale: appLocale ?? this.appLocale,
     );
   }
 
@@ -453,13 +457,15 @@ class HomeSettings {
         'themeMode': themeMode,
         'accentColorValue': accentColorValue,
         'gridPreset': gridPreset,
+        'appLocale': appLocale,
       };
 
   factory HomeSettings.fromJson(Map<String, dynamic> json) {
     return HomeSettings(
       themeMode: json['themeMode'] as String? ?? 'dark',
-      accentColorValue: (json['accentColorValue'] as num?)?.toInt() ?? 0xFF7C4DFF,
+      accentColorValue: (json['accentColorValue'] as num?)?.toInt() ?? 0xFFA855F7,
       gridPreset: json['gridPreset'] as String? ?? '4x6',
+      appLocale: json['appLocale'] as String? ?? 'ar',
     );
   }
 }

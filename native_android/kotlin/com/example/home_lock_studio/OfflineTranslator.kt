@@ -1,5 +1,9 @@
 package com.example.home_lock_studio
 
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.atomic.AtomicBoolean
+
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateLanguage
@@ -9,7 +13,7 @@ import com.google.mlkit.nl.translate.TranslatorOptions
 
 /**
  * Offline on-device translator powered by Google ML Kit Translate.
- * Downloads each language model once (~30-40 MB), then works 100% offline.
+ * Downloads each language model once (30-60 MB), then works 100% offline.
  */
 object OfflineTranslator {
 
@@ -170,9 +174,27 @@ object OfflineTranslator {
         val manager = RemoteModelManager.getInstance()
         val model = TranslateRemoteModel.Builder(resolveLang(langCode)).build()
         val conditions = DownloadConditions.Builder().build()
+        val finished = AtomicBoolean(false)
+        val mainHandler = Handler(Looper.getMainLooper())
+        val timeoutRunnable = Runnable {
+            if (finished.compareAndSet(false, true)) {
+                onError("انتهت مهلة تحميل حزمة اللغة ($langCode) — تأكد من الإنترنت أو تحديث Google Play Services وأعد المحاولة")
+            }
+        }
+        mainHandler.postDelayed(timeoutRunnable, 45_000L)
         manager.download(model, conditions)
-            .addOnSuccessListener { onSuccess() }
-            .addOnFailureListener { e -> onError(e.localizedMessage ?: "تعذّر تحميل اللغة") }
+            .addOnSuccessListener {
+                mainHandler.removeCallbacks(timeoutRunnable)
+                if (finished.compareAndSet(false, true)) {
+                    onSuccess()
+                }
+            }
+            .addOnFailureListener { e ->
+                mainHandler.removeCallbacks(timeoutRunnable)
+                if (finished.compareAndSet(false, true)) {
+                    onError(e.localizedMessage ?: "تعذّر تحميل حزمة اللغة ($langCode)")
+                }
+            }
     }
 
     fun deleteModel(

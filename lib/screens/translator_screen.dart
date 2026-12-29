@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/app_strings.dart';
 import '../services/native_bridge.dart';
 
 class TranslatorScreen extends StatefulWidget {
@@ -148,7 +149,10 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
     }
     setState(() => _loadingModel = code);
     try {
-      await NativeBridge.downloadTranslationModel(code);
+      await NativeBridge.downloadTranslationModel(code).timeout(
+        const Duration(seconds: 50),
+        onTimeout: () => throw Exception('انتهت مهلة التحميل — تأكد من اتصال الإنترنت أو خدمات Google Play وجرب تاني'),
+      );
       await _refreshModels();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -209,7 +213,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('الترجمة'),
+        title: Text(AppStrings.of(context).translatorTitle),
         actions: [
           IconButton(
             tooltip: 'تحديث حزم اللغات',
@@ -219,7 +223,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
           Container(
             padding: const EdgeInsets.all(18),
@@ -452,7 +456,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'حمّل اللغة مرة واحدة (~30-40 ميجا) وبعدها بتشتغل 100% بدون نت للأغاني والفيديوهات والنصوص.',
+            AppStrings.of(context).translatorPackHint,
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
           if (_loadingModel != null) ...[
@@ -474,7 +478,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'جاري تحميل ${_nameFor(_loadingModel!)} (~30-40 ميجا)... يرجى الانتظار والتأكد من الإنترنت',
+                      'جاري تحميل ${_nameFor(_loadingModel!)} (30-60 ميجا)... يرجى الانتظار والتأكد من الإنترنت',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),

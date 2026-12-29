@@ -13,6 +13,10 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.media.session.MediaSession
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -58,6 +62,7 @@ class MusicLyricsService : Service() {
     private data class LyricLine(val timeMs: Int, val text: String)
 
     private var player: MediaPlayer? = null
+    private var mediaSession: MediaSession? = null
     private var lyricsLines: List<LyricLine> = emptyList()
     private var hasTimestamps: Boolean = false
     private val handler = Handler(Looper.getMainLooper())
@@ -88,6 +93,12 @@ class MusicLyricsService : Service() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
+        try {
+            mediaSession = MediaSession(this, "StyleHomeMusic").apply {
+                isActive = true
+            }
+        } catch (_: Exception) {
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -177,6 +188,11 @@ class MusicLyricsService : Service() {
         handler.removeCallbacksAndMessages(null)
         stopPlayback()
         hideFloatingLyrics()
+        try {
+            mediaSession?.release()
+        } catch (_: Exception) {
+        }
+        mediaSession = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -222,6 +238,7 @@ class MusicLyricsService : Service() {
         durationMs = player?.duration ?: 0
         positionMs = 0
         saveMusicPrefs()
+        updateMediaNotification()
         if (floatingEnabled) showFloatingLyrics()
         handler.removeCallbacks(tickRunnable)
         handler.post(tickRunnable)
@@ -240,6 +257,7 @@ class MusicLyricsService : Service() {
                 handler.post(tickRunnable)
             }
             saveMusicPrefs()
+            updateMediaNotification()
         } catch (_: Exception) {
         }
     }
@@ -540,28 +558,98 @@ class MusicLyricsService : Service() {
         }
     }
 
-    private fun startForegroundSafe(title: String) {
-        val openIntent = Intent(this, MainActivity::class.java)
-        val pending = PendingIntent.getActivity(
-            this,
-            0,
-            openIntent,
+    private fun loadNotifAlbumArt(): Bitmap? {
+        if (currentPath.isBlank() || !File(currentPath).exists()) return null
+        val mmr = MediaMetadataRetriever()
+        return try {
+            mmr.setDataSource(currentPath)
+            val bytes = mmr.embeddedPicture ?: return null
+            val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            Bitmap.createScaledBitmap(raw, 256, 256, true)
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { mmr.release() } catch (_: Exception) {}
+        }
+    }
+
+    private fun buildMediaNotification(title: String): Notification {
+        val openPending = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val prevPending = PendingIntent.getService(
+            this, 10,
+            Intent(this, MusicLyricsService::class.java).apply {
+                action = ACTION_NAV
+                putExtra("dir", -1)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val togglePending = PendingIntent.getService(
+            this, 11,
+            Intent(this, MusicLyricsService::class.java).apply { action = ACTION_TOGGLE },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val nextPending = PendingIntent.getService(
+            this, 12,
+            Intent(this, MusicLyricsService::class.java).apply {
+                action = ACTION_NAV
+                putExtra("dir", 1)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val notif = builder
-            .setContentTitle(title)
-            .setContentText("تشغيل الموسيقى وكلمات الأغنية")
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .build()
 
+        val subtitle = currentLyric.ifBlank {
+            if (isPlaying) "Style Home • Playing" else "Style Home • Paused"
+        }
+
+        builder
+            .setContentTitle(title.ifBlank { "Style Home • Music" })
+            .setContentText(subtitle)
+            .setSmallIcon(if (isPlaying) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause)
+            .setContentIntent(openPending)
+            .setOngoing(isPlaying)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+
+        loadNotifAlbumArt()?.let { builder.setLargeIcon(it) }
+
+        @Suppress("DEPRECATION")
+        builder.addAction(android.R.drawable.ic_media_previous, "Previous", prevPending)
+        @Suppress("DEPRECATION")
+        builder.addAction(
+            if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+            if (isPlaying) "Pause" else "Play",
+            togglePending
+        )
+        @Suppress("DEPRECATION")
+        builder.addAction(android.R.drawable.ic_media_next, "Next", nextPending)
+
+        val style = Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2)
+        mediaSession?.sessionToken?.let { style.setMediaSession(it) }
+        builder.setStyle(style)
+
+        return builder.build()
+    }
+
+    private fun updateMediaNotification() {
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIF_ID, buildMediaNotification(currentTitle))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun startForegroundSafe(title: String) {
+        val notif = buildMediaNotification(title)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'models/app_models.dart';
 import 'screens/home_shell.dart';
+import 'services/app_strings.dart';
 import 'services/storage_service.dart';
 
 void main() {
@@ -51,11 +52,18 @@ class _StyleHomeAppState extends State<StyleHomeApp> {
   @override
   Widget build(BuildContext context) {
     final seed = Color(_settings.accentColorValue);
+    final strings = AppStrings(_settings.appLocale);
     return MaterialApp(
-      title: 'ستايل هوم',
+      title: strings.appTitle,
       debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
+      locale: strings.locale,
+      supportedLocales: const [
+        Locale('ar'),
+        Locale('en'),
+        Locale('ja'),
+        Locale('zh'),
+        Locale('ko'),
+      ],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -78,40 +86,39 @@ class _StyleHomeAppState extends State<StyleHomeApp> {
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: BorderSide(color: seed.withValues(alpha: 0.10)),
+            side: BorderSide(color: seed.withValues(alpha: 0.14)),
           ),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          elevation: 0,
-          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-          )),
         ),
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: seed,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0D0D14),
+        scaffoldBackgroundColor: NeonPalette.bgTop,
         appBarTheme: const AppBarTheme(
           centerTitle: false,
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
+          titleTextStyle: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            letterSpacing: -0.2,
+          ),
         ),
         cardTheme: CardThemeData(
           elevation: 0,
           margin: EdgeInsets.zero,
-          color: Color(0xCC1C1D29),
+          color: NeonPalette.cardFill,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: BorderSide(color: Color(0x227C7CFF)),
+            side: BorderSide(color: seed.withValues(alpha: 0.28), width: 1.05),
           ),
         ),
       ),
       home: Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: strings.textDirection,
         child: HomeShell(
           storage: _storage,
           homeSettings: _settings,

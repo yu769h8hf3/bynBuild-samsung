@@ -5,15 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/app_models.dart';
-import '../services/storage_service.dart';
+import '../services/app_strings.dart';
 import '../services/native_bridge.dart';
+import '../services/storage_service.dart';
 import '../services/wallpaper_renderer.dart';
 import 'bot_screen.dart';
 import 'lock_studio_screen.dart';
 import 'music_screen.dart';
+import 'settings_screen.dart';
 import 'translator_screen.dart';
 import 'videos_screen.dart';
-import 'settings_screen.dart';
 import 'wallpapers_screen.dart';
 import 'widgets_screen.dart';
 
@@ -52,7 +53,6 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    // Prune only renderer-owned temporary exports; never touch user files.
     WallpaperRenderer.cleanupTemporaryFiles();
     NativeBridge.setVoiceTranscriptHandler((text) async {
       if (!mounted) return;
@@ -110,8 +110,6 @@ class _HomeShellState extends State<HomeShell> {
         File(picked.path),
         'خلفيتي ${_customWallpapers.length + 1}',
       );
-      // image_picker stores a temporary copy in cache. The app has copied it
-      // into its permanent wallpapers folder, so remove the picker copy.
       try {
         final pickedFile = File(picked.path);
         if (await pickedFile.exists()) await pickedFile.delete();
@@ -197,7 +195,7 @@ class _HomeShellState extends State<HomeShell> {
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         page,
-        duration: const Duration(milliseconds: 280),
+        duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
       );
     }
@@ -207,120 +205,179 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        backgroundColor: NeonPalette.bgTop,
+        body: Center(
+          child: CircularProgressIndicator(color: NeonPalette.neonPurple),
+        ),
       );
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        physics: const BouncingScrollPhysics(),
-        onPageChanged: (page) {
-          if (page >= 0 && page < _navOrder.length) {
-            final next = _navOrder[page];
-            if (_index != next) {
-              setState(() => _index = next);
-            }
-          }
-        },
+      extendBody: true,
+      backgroundColor: isDark ? NeonPalette.bgTop : null,
+      body: Stack(
         children: [
-          WallpapersScreen(
-            customWallpapers: _customWallpapers,
-            onAddFromGallery: _addFromGallery,
-            onDeleteCustom: _deleteCustom,
-            onUseInLockStudio: _useInLockStudio,
-          ),
-          LockStudioScreen(
-            config: _lockConfig,
-            allWallpapers: _allWallpapers,
-            onSaveConfig: _saveLockConfig,
-            onAddFromGallery: _addFromGallery,
-          ),
-          MusicScreen(
-            songs: _songs,
-            onSongsChanged: _saveSongs,
-          ),
-          const VideosScreen(),
-          WidgetsScreen(
-            config: _widgetConfig,
-            memoriesConfig: _memoriesConfig,
-            accentColorValue: widget.homeSettings.accentColorValue,
-            onSaveConfig: _saveWidgetConfig,
-            onSaveMemoriesConfig: _saveMemoriesConfig,
-          ),
-          BotScreen(
-            config: _robotConfig,
-            onSaveConfig: _saveRobotConfig,
-            onNavigateTab: _goToTab,
-            initialVoiceText: _pendingBotVoiceText,
-            voiceSequence: _botVoiceSequence,
-          ),
-          const TranslatorScreen(),
-          SettingsScreen(
-            settings: widget.homeSettings,
-            onSave: widget.onHomeSettingsChanged,
-            onAddWallpaper: _addFromGallery,
+          if (isDark)
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: NeonPalette.screenBgGradient,
+                ),
+              ),
+            ),
+          if (isDark)
+            Positioned(
+              top: -120,
+              left: -80,
+              child: Container(
+                width: 300,
+                height: 300,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      NeonPalette.neonPurple.withValues(alpha: 0.22),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (isDark)
+            Positioned(
+              bottom: 60,
+              right: -100,
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      NeonPalette.neonCyan.withValues(alpha: 0.14),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          PageView(
+            controller: _pageController,
+            physics: const BouncingScrollPhysics(),
+            onPageChanged: (page) {
+              if (page >= 0 && page < _navOrder.length) {
+                final next = _navOrder[page];
+                if (_index != next) {
+                  setState(() => _index = next);
+                }
+              }
+            },
+            children: [
+              _KeepAliveTab(
+                child: WallpapersScreen(
+                  customWallpapers: _customWallpapers,
+                  onAddFromGallery: _addFromGallery,
+                  onDeleteCustom: _deleteCustom,
+                  onUseInLockStudio: _useInLockStudio,
+                ),
+              ),
+              _KeepAliveTab(
+                child: LockStudioScreen(
+                  config: _lockConfig,
+                  allWallpapers: _allWallpapers,
+                  onSaveConfig: _saveLockConfig,
+                  onAddFromGallery: _addFromGallery,
+                ),
+              ),
+              _KeepAliveTab(
+                child: MusicScreen(
+                  songs: _songs,
+                  onSongsChanged: _saveSongs,
+                ),
+              ),
+              const _KeepAliveTab(child: VideosScreen()),
+              _KeepAliveTab(
+                child: WidgetsScreen(
+                  config: _widgetConfig,
+                  memoriesConfig: _memoriesConfig,
+                  accentColorValue: widget.homeSettings.accentColorValue,
+                  onSaveConfig: _saveWidgetConfig,
+                  onSaveMemoriesConfig: _saveMemoriesConfig,
+                ),
+              ),
+              _KeepAliveTab(
+                child: BotScreen(
+                  config: _robotConfig,
+                  onSaveConfig: _saveRobotConfig,
+                  onNavigateTab: _goToTab,
+                  initialVoiceText: _pendingBotVoiceText,
+                  voiceSequence: _botVoiceSequence,
+                ),
+              ),
+              const _KeepAliveTab(child: TranslatorScreen()),
+              _KeepAliveTab(
+                child: SettingsScreen(
+                  settings: widget.homeSettings,
+                  onSave: widget.onHomeSettingsChanged,
+                  onAddWallpaper: _addFromGallery,
+                ),
+              ),
+            ],
           ),
         ],
       ),
-      extendBody: true,
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(32),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
-              height: 70,
+              height: 60,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xC91C1633), Color(0xC912152A)],
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [
+                          const Color(0xD81A162D),
+                          const Color(0xD8121024),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: 0.90),
+                          const Color(0xF0F1EEFF),
+                        ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(30),
+                borderRadius: BorderRadius.circular(32),
                 border: Border.all(
-                  color: const Color(0x66A855F7),
-                  width: 1.2,
+                  color: isDark
+                      ? const Color(0x55A855F7)
+                      : NeonPalette.neonPurple.withValues(alpha: 0.25),
+                  width: 1.15,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.28),
-                    blurRadius: 20,
+                    color: NeonPalette.neonPurple.withValues(alpha: isDark ? 0.26 : 0.14),
+                    blurRadius: 22,
                     offset: const Offset(0, 6),
                   ),
                 ],
               ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final items = [
-                    _navItemRaw(0, Icons.image_outlined, Icons.image_rounded, 'الخلفيات'),
-                    _navItemRaw(1, Icons.lock_outline_rounded, Icons.lock_rounded, 'القفل'),
-                    _navItemRaw(2, Icons.music_note_outlined, Icons.music_note_rounded, 'الأغاني'),
-                    _navItemRaw(7, Icons.video_library_outlined, Icons.video_library_rounded, 'الفيديوهات'),
-                    _navItemRaw(3, Icons.grid_view_outlined, Icons.grid_view_rounded, 'الويدجت'),
-                    _navItemRaw(4, Icons.smart_toy_outlined, Icons.smart_toy_rounded, 'البوت'),
-                    _navItemRaw(6, Icons.translate_outlined, Icons.translate_rounded, 'المترجم'),
-                    _navItemRaw(5, Icons.settings_outlined, Icons.settings_rounded, 'الإعدادات'),
-                  ];
-                  final rowChildren = <Widget>[];
-                  for (int i = 0; i < items.length; i++) {
-                    if (i > 0) rowChildren.add(_navDivider());
-                    rowChildren.add(
-                      constraints.maxWidth >= 460
-                          ? Expanded(child: items[i])
-                          : SizedBox(width: 58, child: items[i]),
-                    );
-                  }
-                  if (constraints.maxWidth >= 460) {
-                    return Row(children: rowChildren);
-                  }
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(children: rowChildren),
-                  );
-                },
+              // Icon-only 8-icon floating capsule bar matching 1000107467.jpg
+              child: Row(
+                children: [
+                  Expanded(child: _navIconOnly(0, Icons.image_outlined, Icons.image_rounded)),
+                  Expanded(child: _navIconOnly(1, Icons.lock_outline_rounded, Icons.lock_rounded)),
+                  Expanded(child: _navIconOnly(2, Icons.music_note_outlined, Icons.music_note_rounded)),
+                  Expanded(child: _navIconOnly(7, Icons.video_library_outlined, Icons.video_library_rounded)),
+                  Expanded(child: _navIconOnly(3, Icons.grid_view_outlined, Icons.grid_view_rounded)),
+                  Expanded(child: _navIconOnly(4, Icons.smart_toy_outlined, Icons.smart_toy_rounded)),
+                  Expanded(child: _navIconOnly(6, Icons.translate_outlined, Icons.translate_rounded)),
+                  Expanded(child: _navIconOnly(5, Icons.settings_outlined, Icons.settings_rounded)),
+                ],
               ),
             ),
           ),
@@ -329,63 +386,74 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _navDivider() {
-    return Container(
-      width: 0.7,
-      height: 28,
-      color: Colors.white.withValues(alpha: 0.14),
-    );
-  }
-
-  Widget _navItemRaw(int idx, IconData icon, IconData activeIcon, String label) {
+  Widget _navIconOnly(int idx, IconData icon, IconData activeIcon) {
     final active = _index == idx;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
-        onTap: () => _goToTab(idx),
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
+      onTap: () => _goToTab(idx),
+      borderRadius: BorderRadius.circular(22),
+      child: SizedBox(
+        height: 54,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedScale(
+              scale: active ? 1.14 : 1.0,
+              duration: const Duration(milliseconds: 180),
+              child: Icon(
                 active ? activeIcon : icon,
-                size: active ? 22 : 20,
-                color: active ? const Color(0xFFE879F9) : const Color(0xFFC4B5FD).withValues(alpha: 0.78),
+                size: 22,
+                color: active
+                    ? const Color(0xFFE879F9)
+                    : (isDark
+                        ? const Color(0xFFBDB7D8).withValues(alpha: 0.78)
+                        : const Color(0xFF524B72)),
                 shadows: active
-                    ? const [Shadow(color: Color(0xFF9333EA), blurRadius: 12)]
+                    ? const [
+                        Shadow(color: Color(0xFFA855F7), blurRadius: 14),
+                        Shadow(color: Color(0xFF22D3EE), blurRadius: 8),
+                      ]
                     : null,
               ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: active ? FontWeight.bold : FontWeight.w500,
-                    color: active ? Colors.white : const Color(0xFFD4D4D8).withValues(alpha: 0.78),
-                  ),
+            ),
+            const SizedBox(height: 5),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: active ? 22 : 0,
+              height: 3,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                gradient: const LinearGradient(
+                  colors: [NeonPalette.neonCyan, NeonPalette.neonMagenta],
                 ),
+                boxShadow: active
+                    ? const [BoxShadow(color: Color(0xFFD946EF), blurRadius: 10)]
+                    : null,
               ),
-              const SizedBox(height: 4),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: active ? 24 : 0,
-                height: 3,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(3),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFC026D3), Color(0xFF818CF8)],
-                  ),
-                  boxShadow: active
-                      ? const [BoxShadow(color: Color(0xFFD946EF), blurRadius: 8)]
-                      : null,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
     );
+  }
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  final Widget child;
+  const _KeepAliveTab({required this.child});
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

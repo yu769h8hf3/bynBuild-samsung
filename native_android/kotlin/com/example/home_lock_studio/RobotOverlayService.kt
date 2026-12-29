@@ -75,8 +75,8 @@ class RobotOverlayService : Service() {
 
     private var screenW = 1080
     private var screenH = 2200
-    private var velX = 4
-    private var velY = 2
+    private var velX = 6
+    private var velY = 3
     private var animTick = 0
 
     private val hideBubbleRunnable = Runnable {
@@ -115,7 +115,7 @@ class RobotOverlayService : Service() {
                 } catch (_: Exception) {
                 }
             }
-            handler.postDelayed(this, 60L)
+            handler.postDelayed(this, 140L)
         }
     }
 

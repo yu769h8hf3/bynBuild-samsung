@@ -119,9 +119,8 @@ class _BotScreenState extends State<BotScreen> {
         if (mounted) _handleUserText(widget.initialVoiceText!.trim());
       });
     }
-    _animTimer = Timer.periodic(const Duration(milliseconds: 90), (_) {
-      if (mounted) setState(() => _tick++);
-    });
+    // GIF assets animate natively in Flutter; avoid 90ms full-screen setState rebuild lag.
+    _animTimer = null;
   }
 
   @override
@@ -429,14 +428,27 @@ class _BotScreenState extends State<BotScreen> {
               ),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 86,
-                    height: 86,
+                  Container(
+                    width: 88,
+                    height: 88,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      color: Colors.white.withValues(alpha: 0.06),
+                      border: Border.all(
+                        color: const Color(0xFF22D3EE).withValues(alpha: 0.45),
+                      ),
+                    ),
                     child: Image.asset(
                       _characterAsset(_cfg.shape),
                       key: ValueKey(_cfg.shape),
                       fit: BoxFit.contain,
-                      gaplessPlayback: false,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.smart_toy_rounded,
+                        size: 46,
+                        color: Color(0xFFA855F7),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -507,6 +519,16 @@ class _BotScreenState extends State<BotScreen> {
                     children: _shapes.map((s) {
                       return ChoiceChip(
                         visualDensity: VisualDensity.compact,
+                        avatar: ClipOval(
+                          child: Image.asset(
+                            _characterAsset(s['key']!),
+                            width: 24,
+                            height: 24,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.smart_toy_rounded, size: 16),
+                          ),
+                        ),
                         label: Text(s['label']!, style: const TextStyle(fontSize: 12)),
                         selected: _cfg.shape == s['key'],
                         onSelected: (_) => _updateCfg(_cfg.copyWith(shape: s['key'])),

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
+import '../services/app_strings.dart';
 import '../services/native_bridge.dart';
 
 class MusicScreen extends StatefulWidget {
@@ -32,6 +33,9 @@ class _MusicScreenState extends State<MusicScreen>
   bool _shuffle = false;
   bool _liked = false;
   int _playerStyle = 0; // 0 = نمط 1 (القوس النيون), 1 = نمط 2 (الدائرة والموجة)
+  bool _showFullPlayer = false;
+  bool _showSearch = false;
+  String _searchQuery = '';
   String _repeatMode = 'off'; // off, one, all
   int _lyricOffsetMs = 0;
   int _lastCompletedSeq = 0;
@@ -1243,6 +1247,7 @@ class _MusicScreenState extends State<MusicScreen>
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     final cs = Theme.of(context).colorScheme;
     final sliderMax = _durationMs > 0 ? _durationMs.toDouble() : 1.0;
     final sliderVal = _positionMs.toDouble().clamp(0.0, sliderMax);
@@ -1253,228 +1258,857 @@ class _MusicScreenState extends State<MusicScreen>
     final repeatActive = _repeatMode != 'off';
     final offsetSec = (_lyricOffsetMs / 1000.0);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('الأغاني والكلمات'),
-        actions: [
-          IconButton(
-            tooltip: 'مخارج الصوت (سماعة / بلوتوث)',
-            onPressed: () => NativeBridge.openAudioOutput(),
-            icon: const Icon(Icons.speaker_group_rounded),
+    // FULL-SCREEN NOW PLAYING VIEW (نمط 1 | نمط 2)
+    if (_showFullPlayer) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: () => setState(() => _showFullPlayer = false),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
           ),
-          TextButton.icon(
-            onPressed: _picking ? null : _pickSong,
-            icon: _picking
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.audio_file_rounded, size: 20),
-            label: const Text('إضافة'),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            child: _playerStyle == 0
-                ? KeyedSubtree(
-                    key: const ValueKey('style1'),
-                    child: _buildPlayerStyle1(
-                        progress, sliderMax, sliderVal, repeatIcon, repeatActive),
-                  )
-                : KeyedSubtree(
-                    key: const ValueKey('style2'),
-                    child: _buildPlayerStyle2(
-                        progress, sliderMax, sliderVal, repeatIcon, repeatActive),
-                  ),
-          ),
-          const SizedBox(height: 12),
-          // Lyric sync slider (-15s .. +15s) & floating lyrics controls
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHigh.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      'مزامنة الكلمات:',
-                      style:
-                          TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: offsetSec.clamp(-15.0, 15.0),
-                        min: -15.0,
-                        max: 15.0,
-                        divisions: 60,
-                        onChanged: (v) {
-                          final ms = (v * 1000).round();
-                          setState(() => _lyricOffsetMs = ms);
-                          NativeBridge.setLyricOffset(ms);
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      width: 48,
-                      child: Text(
-                        '${offsetSec >= 0 ? '+' : ''}${offsetSec.toStringAsFixed(1)}ث',
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _toggleFloating,
-                        icon: Icon(_floatingEnabled
-                            ? Icons.subtitles_off_rounded
-                            : Icons.subtitles_rounded),
-                        label: Text(_floatingEnabled
-                            ? 'إخفاء الكلمات'
-                            : 'إظهار الكلمات بره'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: const Text('شفاف', style: TextStyle(fontSize: 12)),
-                      selected: _floatingTransparent,
-                      onSelected: (v) {
-                        setState(() => _floatingTransparent = v);
-                        NativeBridge.setFloatingTransparent(v);
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          // Scan all songs + 1-tap clean call recordings button
-          Row(
+          title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                flex: 3,
-                child: FilledButton.tonalIcon(
-                  onPressed: _scanning ? null : _scanAllSongs,
-                  icon: _scanning
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.folder_copy_rounded, size: 19),
-                  label: Text(
-                    _scanning ? 'جاري الفحص...' : 'إضافة أغاني الجهاز',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
+              _stylePillBtn(0, s.style1),
               const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: OutlinedButton.icon(
-                  onPressed: widget.songs.isEmpty ? null : _cleanRecordings,
-                  icon: const Icon(Icons.cleaning_services_rounded, size: 18),
-                  label: const Text(
-                    'تنظيف التسجيلات',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12),
-                  ),
+              _stylePillBtn(1, s.style2),
+            ],
+          ),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              tooltip: 'مخارج الصوت',
+              onPressed: () => NativeBridge.openAudioOutput(),
+              icon: const Icon(Icons.speaker_group_rounded, size: 20),
+            ),
+          ],
+        ),
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragEnd: (details) {
+            final vx = details.primaryVelocity ?? 0;
+            if (vx < -280) {
+              _skipTrack(1);
+            } else if (vx > 280) {
+              _skipTrack(-1);
+            }
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+            children: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                child: _playerStyle == 0
+                    ? KeyedSubtree(
+                        key: const ValueKey('style1'),
+                        child: _buildPlayerStyle1(
+                            progress, sliderMax, sliderVal, repeatIcon, repeatActive),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('style2'),
+                        child: _buildPlayerStyle2(
+                            progress, sliderMax, sliderVal, repeatIcon, repeatActive),
+                      ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: NeonPalette.glassCard(radius: 20, glow: true),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'مزامنة الكلمات:',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            value: offsetSec.clamp(-15.0, 15.0),
+                            min: -15.0,
+                            max: 15.0,
+                            divisions: 60,
+                            onChanged: (v) {
+                              final ms = (v * 1000).round();
+                              setState(() => _lyricOffsetMs = ms);
+                              NativeBridge.setLyricOffset(ms);
+                            },
+                          ),
+                        ),
+                        SizedBox(
+                          width: 48,
+                          child: Text(
+                            '${offsetSec >= 0 ? '+' : ''}${offsetSec.toStringAsFixed(1)}s',
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: NeonPalette.neonPurple,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: _toggleFloating,
+                            icon: Icon(_floatingEnabled
+                                ? Icons.subtitles_off_rounded
+                                : Icons.subtitles_rounded),
+                            label: Text(_floatingEnabled
+                                ? 'إخفاء الكلمات'
+                                : 'إظهار الكلمات بره'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: const Text('شفاف', style: TextStyle(fontSize: 12)),
+                          selected: _floatingTransparent,
+                          onSelected: (v) {
+                            setState(() => _floatingTransparent = v);
+                            NativeBridge.setFloatingTransparent(v);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          if (widget.songs.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(20),
+        ),
+      );
+    }
+
+    // MUSIC HOME VIEW matching 1000107467.jpg
+    final filteredSongs = _searchQuery.trim().isEmpty
+        ? widget.songs
+        : widget.songs
+            .where((x) => x.title.toLowerCase().contains(_searchQuery.toLowerCase()))
+            .toList();
+
+    final heroSong = widget.songs.isNotEmpty
+        ? widget.songs.firstWhere(
+            (x) => x.title == _currentTitle,
+            orElse: () => widget.songs.first,
+          )
+        : null;
+
+    final quickPicks = widget.songs.take(8).toList();
+    final discoverSongs = widget.songs.skip(1).take(2).toList();
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            ListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                heroSong != null ? 166 : 100,
               ),
-              child: Column(
-                children: [
-                  Icon(Icons.library_music_outlined,
-                      size: 46, color: cs.onSurfaceVariant),
-                  const SizedBox(height: 10),
-                  const Text('مفيش أغاني مضافة لسه'),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'اضغط إضافة لاختيار أغنية MP3 من جهازك وتكتب أو تلصق كلماتها.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12),
-                  ),
+              children: [
+                // Header: My Library + Search + Add + Clean
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.musicLibraryTitle,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                    ),
+                    _roundHeaderBtn(
+                      icon: _showSearch ? Icons.close_rounded : Icons.search_rounded,
+                      onTap: () => setState(() {
+                        _showSearch = !_showSearch;
+                        if (!_showSearch) _searchQuery = '';
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    _roundHeaderBtn(
+                      icon: Icons.add_rounded,
+                      onTap: _picking ? null : _pickSong,
+                    ),
+                    const SizedBox(width: 8),
+                    _roundHeaderBtn(
+                      icon: Icons.folder_copy_rounded,
+                      onTap: _scanning ? null : _scanAllSongs,
+                      glow: true,
+                    ),
+                  ],
+                ),
+                if (_showSearch) ...[
                   const SizedBox(height: 12),
-                  FilledButton.tonalIcon(
-                    onPressed: _picking ? null : _pickSong,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('إضافة أول أغنية'),
+                  TextField(
+                    autofocus: true,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    decoration: InputDecoration(
+                      hintText: 'ابحث في أغانيك...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: NeonPalette.cardFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide(
+                          color: NeonPalette.neonPurple.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
-              ),
-            )
-          else
-            ...widget.songs.map((song) {
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: IconButton(
-                    icon: Icon(
-                      _currentTitle == song.title && _isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      color: cs.primary,
+                const SizedBox(height: 16),
+
+                // Hero Highlight Card (exact style of 1000107467.jpg)
+                GestureDetector(
+                  onTap: () {
+                    if (heroSong != null && !_isPlaying) {
+                      _play(heroSong);
+                    }
+                    setState(() => _showFullPlayer = true);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(1.4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      gradient: NeonPalette.neonBorderGradient,
+                      boxShadow: [
+                        BoxShadow(
+                          color: NeonPalette.neonPurple.withValues(alpha: 0.28),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
-                    onPressed: () {
-                      if (_currentTitle == song.title && _isPlaying) {
-                        NativeBridge.togglePlayPause();
-                      } else {
-                        _play(song);
-                      }
-                    },
-                  ),
-                  title: Text(song.title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                    song.lyrics.trim().isEmpty
-                        ? 'بدون كلمات — اضغط القلم لإضافتها'
-                        : 'تحتوي على كلمات (${song.lyrics.linesCount} سطر)',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'تعديل الكلمات',
-                        icon: const Icon(Icons.edit_note_rounded),
-                        onPressed: () => _editLyrics(song),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22.6),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xE81C1830), Color(0xE8141024)],
+                        ),
                       ),
-                      IconButton(
-                        tooltip: 'حذف',
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        onPressed: () => _deleteSong(song),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 88,
+                            height: 88,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              gradient: const LinearGradient(
+                                colors: [
+                                  Color(0xFF4ADEDE),
+                                  Color(0xFFA855F7),
+                                  Color(0xFFEC4899),
+                                ],
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(17),
+                              child: _albumArtPath != null &&
+                                      File(_albumArtPath!).existsSync()
+                                  ? Image.file(
+                                      File(_albumArtPath!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : const Icon(
+                                      Icons.graphic_eq_rounded,
+                                      size: 42,
+                                      color: Colors.white,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.nowPlayingHighlight,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.6,
+                                    color: NeonPalette.neonCyan.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  heroSong?.title ?? 'أضف أول أغنية من جهازك',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _currentLyric.isNotEmpty
+                                      ? _currentLyric
+                                      : '${widget.songs.length} أغنية • Style Home',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: NeonPalette.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(20),
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        NeonPalette.neonPurple,
+                                        NeonPalette.neonPink,
+                                      ],
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: NeonPalette.neonPink
+                                            .withValues(alpha: 0.38),
+                                        blurRadius: 12,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _isPlaying
+                                            ? Icons.graphic_eq_rounded
+                                            : Icons.play_arrow_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        s.playNow,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Quick Picks Circular Strip
+                if (quickPicks.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        s.quickPicks,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        s.seeAll,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: NeonPalette.neonPurple,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 86,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: quickPicks.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) {
+                        final song = quickPicks[i];
+                        final active = _currentTitle == song.title;
+                        final ringColors = [
+                          [const Color(0xFF22D3EE), const Color(0xFFA855F7)],
+                          [const Color(0xFFEC4899), const Color(0xFF8B5CF6)],
+                          [const Color(0xFF38BDF8), const Color(0xFFEC4899)],
+                          [const Color(0xFFA855F7), const Color(0xFF22D3EE)],
+                        ][i % 4];
+                        return GestureDetector(
+                          onTap: () {
+                            _play(song);
+                            setState(() => _showFullPlayer = true);
+                          },
+                          child: SizedBox(
+                            width: 62,
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 58,
+                                  height: 58,
+                                  padding: const EdgeInsets.all(2.2),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(colors: ringColors),
+                                    boxShadow: active
+                                        ? [
+                                            BoxShadow(
+                                              color: ringColors.first
+                                                  .withValues(alpha: 0.55),
+                                              blurRadius: 12,
+                                            )
+                                          ]
+                                        : null,
+                                  ),
+                                  child: Container(
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0xFF19152B),
+                                    ),
+                                    child: Icon(
+                                      active && _isPlaying
+                                          ? Icons.graphic_eq_rounded
+                                          : Icons.music_note_rounded,
+                                      color: Colors.white,
+                                      size: 24,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  song.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                // Discover More 2-column neon cards
+                if (discoverSongs.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text(
+                    s.discoverMore,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: discoverSongs.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final song = entry.value;
+                      return Expanded(
+                        child: Container(
+                          margin: EdgeInsets.only(
+                            left: idx == 0 ? 0 : 5,
+                            right: idx == 0 ? 5 : 0,
+                          ),
+                          child: GestureDetector(
+                            onTap: () {
+                              _play(song);
+                              setState(() => _showFullPlayer = true);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: NeonPalette.glassCard(
+                                radius: 18,
+                                borderColor: idx == 0
+                                    ? NeonPalette.neonPurple.withValues(alpha: 0.45)
+                                    : NeonPalette.neonCyan.withValues(alpha: 0.45),
+                                glow: true,
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      gradient: LinearGradient(
+                                        colors: idx == 0
+                                            ? [NeonPalette.neonPurple, NeonPalette.neonPink]
+                                            : [NeonPalette.neonCyan, NeonPalette.neonPurple],
+                                      ),
+                                    ),
+                                    child: const Icon(Icons.music_note_rounded,
+                                        color: Colors.white, size: 20),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      song.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.play_circle_fill_rounded,
+                                      color: Colors.white70, size: 22),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+
+                // Recently Played Header + Clean Recordings pill
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.recentlyPlayed,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    if (widget.songs.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: _cleanRecordings,
+                        icon: const Icon(Icons.cleaning_services_rounded, size: 15),
+                        label: const Text('تنظيف', style: TextStyle(fontSize: 12)),
+                      ),
+                  ],
                 ),
-              );
-            }),
-        ],
+                const SizedBox(height: 8),
+
+                if (filteredSongs.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: NeonPalette.glassCard(radius: 22),
+                    child: Column(
+                      children: [
+                        Icon(Icons.library_music_outlined,
+                            size: 46, color: cs.onSurfaceVariant),
+                        const SizedBox(height: 10),
+                        const Text('مفيش أغاني مضافة لسه'),
+                        const SizedBox(height: 12),
+                        FilledButton.tonalIcon(
+                          onPressed: _scanning ? null : _scanAllSongs,
+                          icon: const Icon(Icons.folder_copy_rounded),
+                          label: const Text('إضافة أغاني الجهاز'),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...filteredSongs.map((song) {
+                    final active = _currentTitle == song.title;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: NeonPalette.glassCard(
+                        radius: 18,
+                        borderColor: active
+                            ? NeonPalette.neonPink.withValues(alpha: 0.65)
+                            : Colors.white.withValues(alpha: 0.12),
+                      ),
+                      child: ListTile(
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                        onTap: () {
+                          _play(song);
+                          setState(() => _showFullPlayer = true);
+                        },
+                        leading: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            gradient: LinearGradient(
+                              colors: active
+                                  ? [NeonPalette.neonPink, NeonPalette.neonPurple]
+                                  : [const Color(0xFF282042), const Color(0xFF1A162D)],
+                            ),
+                          ),
+                          child: Icon(
+                            active && _isPlaying
+                                ? Icons.graphic_eq_rounded
+                                : Icons.music_note_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        subtitle: Text(
+                          song.lyrics.trim().isEmpty
+                              ? 'بدون كلمات'
+                              : 'كلمات متزامنة (${song.lyrics.linesCount})',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: NeonPalette.textMuted,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'تعديل الكلمات',
+                              icon: const Icon(Icons.edit_note_rounded, size: 20),
+                              onPressed: () => _editLyrics(song),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                if (active && _isPlaying) {
+                                  NativeBridge.togglePlayPause();
+                                } else {
+                                  _play(song);
+                                }
+                              },
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      NeonPalette.neonPurple,
+                                      NeonPalette.neonPink,
+                                    ],
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: NeonPalette.neonPurple
+                                          .withValues(alpha: 0.4),
+                                      blurRadius: 10,
+                                    )
+                                  ],
+                                ),
+                                child: Icon(
+                                  active && _isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+
+            // Floating Mini Player above the icon-only bottom capsule bar
+            if (heroSong != null)
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 84,
+                child: GestureDetector(
+                  onTap: () => setState(() => _showFullPlayer = true),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      color: const Color(0xEB1A162D),
+                      border: Border.all(
+                        color: NeonPalette.neonPurple.withValues(alpha: 0.48),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: NeonPalette.neonPurple.withValues(alpha: 0.25),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 8, 6, 6),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(11),
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      NeonPalette.neonCyan,
+                                      NeonPalette.neonPurple,
+                                      NeonPalette.neonPink,
+                                    ],
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: _albumArtPath != null &&
+                                          File(_albumArtPath!).existsSync()
+                                      ? Image.file(
+                                          File(_albumArtPath!),
+                                          fit: BoxFit.cover,
+                                        )
+                                      : const Icon(Icons.music_note_rounded,
+                                          color: Colors.white, size: 20),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _currentTitle.isNotEmpty
+                                          ? _currentTitle
+                                          : heroSong.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    Text(
+                                      _currentLyric.isNotEmpty
+                                          ? _currentLyric
+                                          : 'اضغط لفتح المشغّل الكامل',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: NeonPalette.textMuted,
+                                        fontSize: 10.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () {
+                                  if (_currentTitle.isEmpty) {
+                                    _play(heroSong);
+                                  } else {
+                                    NativeBridge.togglePlayPause();
+                                  }
+                                },
+                                icon: Icon(
+                                  _isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => _skipTrack(1),
+                                icon: const Icon(Icons.skip_next_rounded,
+                                    color: Colors.white),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(20)),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 3,
+                            backgroundColor: Colors.white.withValues(alpha: 0.14),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              NeonPalette.neonPink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _roundHeaderBtn({
+    required IconData icon,
+    required VoidCallback? onTap,
+    bool glow = false,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: glow
+              ? const LinearGradient(
+                  colors: [NeonPalette.neonPurple, NeonPalette.neonCyan],
+                )
+              : null,
+          color: glow ? null : Colors.white.withValues(alpha: 0.10),
+          border: Border.all(
+            color: glow
+                ? Colors.white.withValues(alpha: 0.45)
+                : Colors.white.withValues(alpha: 0.18),
+          ),
+        ),
+        child: Icon(icon, color: Colors.white, size: 19),
       ),
     );
   }
