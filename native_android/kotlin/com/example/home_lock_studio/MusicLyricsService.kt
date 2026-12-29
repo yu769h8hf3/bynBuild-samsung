@@ -36,6 +36,9 @@ class MusicLyricsService : Service() {
         const val ACTION_OFFSET = "com.example.home_lock_studio.MUSIC_OFFSET"
         const val ACTION_STYLE = "com.example.home_lock_studio.MUSIC_STYLE"
         const val ACTION_REPEAT = "com.example.home_lock_studio.MUSIC_REPEAT"
+        const val ACTION_SHUFFLE = "com.example.home_lock_studio.MUSIC_SHUFFLE"
+        const val ACTION_NAV = "com.example.home_lock_studio.MUSIC_NAV"
+        const val ACTION_PLAY_QUEUE_INDEX = "com.example.home_lock_studio.MUSIC_PLAY_QUEUE_INDEX"
         const val CHANNEL_ID = "music_lyrics_channel"
         const val NOTIF_ID = 4402
 
@@ -122,7 +125,7 @@ class MusicLyricsService : Service() {
                 }
             }
             ACTION_OFFSET -> {
-                lyricOffsetMs = intent.getIntExtra("offsetMs", 0).coerceIn(-10000, 10000)
+                lyricOffsetMs = intent.getIntExtra("offsetMs", 0).coerceIn(-15000, 15000)
                 updateCurrentLyric()
             }
             ACTION_STYLE -> {
@@ -134,6 +137,29 @@ class MusicLyricsService : Service() {
                 try {
                     player?.isLooping = (repeatMode == "one")
                 } catch (_: Exception) {
+                }
+                saveMusicPrefs()
+            }
+            ACTION_SHUFFLE -> {
+                val prefs = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
+                val nextShuffle = if (intent.hasExtra("enabled")) {
+                    intent.getBooleanExtra("enabled", false)
+                } else {
+                    !prefs.getBoolean("shuffle", false)
+                }
+                prefs.edit().putBoolean("shuffle", nextShuffle).apply()
+                saveMusicPrefs()
+            }
+            ACTION_NAV -> {
+                val dir = intent.getIntExtra("dir", 1)
+                if (!playRelativeFromQueue(dir)) {
+                    saveMusicPrefs()
+                }
+            }
+            ACTION_PLAY_QUEUE_INDEX -> {
+                val idx = intent.getIntExtra("index", -1)
+                if (idx >= 0) {
+                    playQueueIndex(idx)
                 }
             }
             ACTION_STOP -> {
@@ -178,10 +204,15 @@ class MusicLyricsService : Service() {
                     } catch (_: Exception) {
                     }
                 } else {
-                    MusicLyricsService.isPlaying = false
-                    positionMs = 0
-                    completedSeq++
-                    saveMusicPrefs()
+                    val advanced = if (repeatMode == "all" || repeatMode == "off") {
+                        playRelativeFromQueue(1, allowWrap = (repeatMode == "all"))
+                    } else false
+                    if (!advanced) {
+                        MusicLyricsService.isPlaying = false
+                        positionMs = 0
+                        completedSeq++
+                        saveMusicPrefs()
+                    }
                 }
             }
             prepare()
@@ -289,11 +320,73 @@ class MusicLyricsService : Service() {
         saveMusicPrefs()
     }
 
+    private fun readQueue(): org.json.JSONArray {
+        return try {
+            val raw = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
+                .getString("songQueueJson", "[]") ?: "[]"
+            org.json.JSONArray(raw)
+        } catch (_: Exception) {
+            org.json.JSONArray()
+        }
+    }
+
+    private fun currentQueueIndex(arr: org.json.JSONArray): Int {
+        if (arr.length() == 0) return -1
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val p = obj.optString("path", "")
+            val t = obj.optString("title", "")
+            if (currentPath.isNotBlank() && p == currentPath) return i
+            if (currentTitle.isNotBlank() && t == currentTitle) return i
+        }
+        return -1
+    }
+
+    private fun playQueueIndex(idx: Int): Boolean {
+        val arr = readQueue()
+        if (idx < 0 || idx >= arr.length()) return false
+        val obj = arr.optJSONObject(idx) ?: return false
+        val path = obj.optString("path", "")
+        val title = obj.optString("title", "أغنية")
+        val lyrics = obj.optString("lyrics", "")
+        if (path.isBlank() || !File(path).exists()) return false
+        startForegroundSafe(title)
+        playFile(path, title, lyrics)
+        return true
+    }
+
+    private fun playRelativeFromQueue(dir: Int, allowWrap: Boolean = true): Boolean {
+        val arr = readQueue()
+        if (arr.length() == 0) return false
+        if (arr.length() == 1) return if (allowWrap) playQueueIndex(0) else false
+        val cur = currentQueueIndex(arr)
+        val shuffle = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
+            .getBoolean("shuffle", false)
+        val next = when {
+            shuffle -> {
+                var r = (Math.random() * arr.length()).toInt().coerceIn(0, arr.length() - 1)
+                if (r == cur) r = (cur + 1) % arr.length()
+                r
+            }
+            dir < 0 -> if (cur <= 0) arr.length() - 1 else cur - 1
+            else -> {
+                val cand = cur + 1
+                if (cand >= arr.length()) {
+                    if (allowWrap) 0 else return false
+                } else cand
+            }
+        }
+        return playQueueIndex(next)
+    }
+
     private fun saveMusicPrefs() {
         val prefs = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
         prefs.edit()
             .putBoolean("isPlaying", isPlaying)
             .putBoolean("floatingEnabled", floatingEnabled)
+            .putInt("positionMs", positionMs)
+            .putInt("durationMs", durationMs)
+            .putString("repeatMode", repeatMode)
             .putString("currentTitle", currentTitle)
             .putString("currentPath", currentPath)
             .putString("currentLyric", currentLyric)

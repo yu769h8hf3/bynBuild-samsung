@@ -227,6 +227,10 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
         style: _cfg.musicWidgetStyle,
         bgImagePath: _cfg.musicBgImagePath,
         bgDim: _cfg.musicBgDim,
+        color1: _cfg.musicColor1,
+        color2: _cfg.musicColor2,
+        rainbow: _cfg.musicRainbow,
+        bgOpacity: _cfg.musicBgOpacity,
       );
       if (pin) {
         final ok = await NativeBridge.requestPinMusicWidget();
@@ -851,99 +855,282 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
 
   Widget _buildMusicTab(Color accent) {
     final hasPhoto = _fileExists(_cfg.musicBgImagePath);
+    final c1 = Color(_cfg.musicColor1);
+    final c2 = Color(_cfg.musicColor2);
+    final useSpectrum = !hasPhoto &&
+        (_cfg.musicRainbow ||
+            _cfg.musicWidgetStyle == 'spectrum' ||
+            _cfg.musicWidgetStyle == 'gradient');
+    final op = _cfg.musicBgOpacity.clamp(0.0, 1.0);
+
+    final BoxDecoration previewDeco = hasPhoto
+        ? _musicBgDecoration(accent, true)
+        : useSpectrum
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: _cfg.musicRainbow
+                      ? [
+                          const Color(0xFFFF3B7F).withValues(alpha: op),
+                          const Color(0xFFFF9800).withValues(alpha: op),
+                          const Color(0xFFFFEB3B).withValues(alpha: op),
+                          const Color(0xFF00E676).withValues(alpha: op),
+                          const Color(0xFF00B0FF).withValues(alpha: op),
+                          const Color(0xFF7C4DFF).withValues(alpha: op),
+                        ]
+                      : [
+                          c1.withValues(alpha: op),
+                          c2.withValues(alpha: op),
+                        ],
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: (op * 0.45).clamp(0.18, 0.55)),
+                  width: 1.4,
+                ),
+              )
+            : _musicBgDecoration(accent, false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Live Music Widget Preview (no redundant bottom nav bar)
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF3B1D5E), Color(0xFF0E3A5C), Color(0xFF1A1038)],
+              colors: [Color(0xFF23133D), Color(0xFF0E2942), Color(0xFF140D28)],
             ),
             borderRadius: BorderRadius.circular(28),
           ),
           child: _wrapWithPhotoPreview(
             imagePath: _cfg.musicBgImagePath,
             dim: _cfg.musicBgDim,
-            decoration: _musicBgDecoration(accent, hasPhoto),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(
+            decoration: previewDeco,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0x2EFFFFFF),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0x55FFFFFF)),
-                  ),
-                  child: const Text('♪', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF00E5FF), Color(0xFFEC4899)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white38),
+                      ),
+                      child: const Text('♪',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'ستايل هوم • الأغاني',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+                            ),
+                          ),
+                          const Text(
+                            'كلمات الأغنية بتظهر هنا لايف...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color(0xE6FFFFFF),
+                              fontSize: 11,
+                              shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: const LinearProgressIndicator(
+                              value: 0.45,
+                              minHeight: 4.5,
+                              color: Color(0xFFFF5AC8),
+                              backgroundColor: Colors.white24,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('01:24',
+                                  style: TextStyle(color: Colors.white70, fontSize: 9)),
+                              Text('03:18',
+                                  style: TextStyle(color: Colors.white70, fontSize: 9)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _miniWidgetBtn('🔀', 32, 30),
+                    const SizedBox(width: 6),
+                    _miniWidgetBtn('⏮', 32, 30),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFFF4DA6), Color(0xFF9C4DFF)],
+                        ),
+                      ),
+                      child: const Text('❚❚',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(width: 8),
+                    _miniWidgetBtn('⏭', 32, 30),
+                    const SizedBox(width: 6),
+                    _miniWidgetBtn('🔁', 32, 30),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: const Column(
                     children: [
-                      Text(
-                        'ستايل هوم • الأغاني',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'كلمات الأغنية بتظهر هنا لايف...',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Color(0xE6FFFFFF),
-                          fontSize: 11,
-                          shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
-                        ),
-                      ),
+                      _PreviewQueueRow(title: 'الأغنية القادمة', tag: 'التالي'),
+                      SizedBox(height: 4),
+                      _PreviewQueueRow(title: 'الأغنية اللي بعدها', tag: 'بعدها'),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0x2EFFFFFF),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0x55FFFFFF)),
-                  ),
-                  child: const Text('▶', style: TextStyle(color: Colors.white, fontSize: 14)),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0x2EFFFFFF),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x55FFFFFF)),
-                  ),
-                  child: const Text('■', style: TextStyle(color: Colors.white, fontSize: 11)),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 16),
-        const Text('صورة خلفية ويدجت الأغاني', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+        // Free Spectrum Color Picker (ألوان الطيف)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.72),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text('ألوان الطيف (دمج لونين أو قوس قزح)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const Spacer(),
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c1,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: c2,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('وضع قوس قزح (Rainbow)',
+                    style: TextStyle(fontSize: 13)),
+                value: _cfg.musicRainbow,
+                onChanged: (v) => _update(_cfg.copyWith(
+                  musicRainbow: v,
+                  musicWidgetStyle: 'spectrum',
+                  clearMusicBgImage: true,
+                )),
+              ),
+              if (!_cfg.musicRainbow) ...[
+                const SizedBox(height: 4),
+                const Text('حرّك صباعك لاختيار لون 1:', style: TextStyle(fontSize: 12)),
+                const SizedBox(height: 6),
+                _HueSlider(
+                  color: c1,
+                  onChanged: (col) => _update(_cfg.copyWith(
+                    musicColor1: col.toARGB32(),
+                    musicWidgetStyle: 'spectrum',
+                    clearMusicBgImage: true,
+                  )),
+                ),
+                const SizedBox(height: 10),
+                const Text('حرّك صباعك لاختيار لون 2 (للدمج):', style: TextStyle(fontSize: 12)),
+                const SizedBox(height: 6),
+                _HueSlider(
+                  color: c2,
+                  onChanged: (col) => _update(_cfg.copyWith(
+                    musicColor2: col.toARGB32(),
+                    musicWidgetStyle: 'spectrum',
+                    clearMusicBgImage: true,
+                  )),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Text('شفافية الخلفية:', style: TextStyle(fontSize: 12.5)),
+                  Expanded(
+                    child: Slider(
+                      value: op,
+                      min: 0.0,
+                      max: 1.0,
+                      divisions: 20,
+                      onChanged: (v) => _update(_cfg.copyWith(musicBgOpacity: v)),
+                    ),
+                  ),
+                  Text('${(op * 100).round()}%', style: const TextStyle(fontSize: 12)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        const Text('صورة خلفية ويدجت الأغاني (اختياري)',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -981,20 +1168,32 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
             ],
           ),
         ],
-        const SizedBox(height: 14),
-        const Text('شكل خلفية ويدجت الأغاني', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+        const SizedBox(height: 12),
+        const Text('أنماط سريعة لويدجت الأغاني',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 6,
-          children: _musicStyles.map((item) {
-            final key = item['key']!;
-            return ChoiceChip(
-              label: Text(item['label']!),
-              selected: !hasPhoto && _cfg.musicWidgetStyle == key,
-              onSelected: (_) => _update(_cfg.copyWith(musicWidgetStyle: key, clearMusicBgImage: true)),
-            );
-          }).toList(),
+          children: [
+            ChoiceChip(
+              label: const Text('ألوان الطيف'),
+              selected: !hasPhoto && _cfg.musicWidgetStyle == 'spectrum',
+              onSelected: (_) => _update(_cfg.copyWith(
+                  musicWidgetStyle: 'spectrum', clearMusicBgImage: true)),
+            ),
+            ..._musicStyles.map((item) {
+              final key = item['key']!;
+              return ChoiceChip(
+                label: Text(item['label']!),
+                selected: !hasPhoto && _cfg.musicWidgetStyle == key && !_cfg.musicRainbow,
+                onSelected: (_) => _update(_cfg.copyWith(
+                    musicWidgetStyle: key,
+                    musicRainbow: false,
+                    clearMusicBgImage: true)),
+              );
+            }),
+          ],
         ),
         const SizedBox(height: 14),
         FilledButton.icon(
@@ -1009,6 +1208,20 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
           label: const Text('تحديث ويدجت الأغاني المثبّت الآن'),
         ),
       ],
+    );
+  }
+
+  Widget _miniWidgetBtn(String glyph, double w, double h) {
+    return Container(
+      width: w,
+      height: h,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Text(glyph, style: const TextStyle(color: Colors.white, fontSize: 12)),
     );
   }
 
@@ -1375,6 +1588,110 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
           label: const Text('تحديث ويدجت الذكريات المثبّت الآن'),
         ),
       ],
+    );
+  }
+}
+
+
+class _PreviewQueueRow extends StatelessWidget {
+  final String title;
+  final String tag;
+  const _PreviewQueueRow({required this.title, required this.tag});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: const Text('▶', style: TextStyle(color: Colors.white, fontSize: 9)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 11),
+          ),
+        ),
+        Text(tag, style: const TextStyle(color: Colors.white70, fontSize: 9.5)),
+      ],
+    );
+  }
+}
+
+class _HueSlider extends StatelessWidget {
+  final Color color;
+  final ValueChanged<Color> onChanged;
+
+  const _HueSlider({required this.color, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final hsv = HSVColor.fromColor(color);
+    final hue = hsv.hue.clamp(0.0, 360.0);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth > 0 ? constraints.maxWidth : 240.0;
+        void updateAt(double dx) {
+          final t = (dx / w).clamp(0.0, 1.0);
+          onChanged(HSVColor.fromAHSV(1.0, t * 360.0, 0.85, 1.0).toColor());
+        }
+
+        return GestureDetector(
+          onHorizontalDragUpdate: (d) => updateAt(d.localPosition.dx),
+          onTapDown: (d) => updateAt(d.localPosition.dx),
+          child: SizedBox(
+            height: 28,
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Container(
+                  height: 16,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: const LinearGradient(
+                      colors: [
+                        Color(0xFFFF0000),
+                        Color(0xFFFFFF00),
+                        Color(0xFF00FF00),
+                        Color(0xFF00FFFF),
+                        Color(0xFF0000FF),
+                        Color(0xFFFF00FF),
+                        Color(0xFFFF0000),
+                      ],
+                    ),
+                    border: Border.all(color: Colors.white30),
+                  ),
+                ),
+                Positioned(
+                  left: ((hue / 360.0) * (w - 22)).clamp(0.0, (w - 22).clamp(0.0, w)),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color,
+                      border: Border.all(color: Colors.white, width: 2.5),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black38, blurRadius: 4),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

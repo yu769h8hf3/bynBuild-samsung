@@ -312,6 +312,10 @@ class WidgetConfig {
   final double bgDim;
   final String? musicBgImagePath;
   final double musicBgDim;
+  final int musicColor1;
+  final int musicColor2;
+  final bool musicRainbow;
+  final double musicBgOpacity;
   final bool showDate;
   final bool showBattery;
 
@@ -327,6 +331,10 @@ class WidgetConfig {
     this.bgDim = 0.30,
     this.musicBgImagePath,
     this.musicBgDim = 0.35,
+    this.musicColor1 = 0xFF7C4DFF,
+    this.musicColor2 = 0xFFEC4899,
+    this.musicRainbow = false,
+    this.musicBgOpacity = 0.90,
     this.showDate = true,
     this.showBattery = true,
   });
@@ -345,6 +353,10 @@ class WidgetConfig {
     String? musicBgImagePath,
     bool clearMusicBgImage = false,
     double? musicBgDim,
+    int? musicColor1,
+    int? musicColor2,
+    bool? musicRainbow,
+    double? musicBgOpacity,
     bool? showDate,
     bool? showBattery,
   }) {
@@ -362,6 +374,10 @@ class WidgetConfig {
           ? null
           : (musicBgImagePath ?? this.musicBgImagePath),
       musicBgDim: musicBgDim ?? this.musicBgDim,
+      musicColor1: musicColor1 ?? this.musicColor1,
+      musicColor2: musicColor2 ?? this.musicColor2,
+      musicRainbow: musicRainbow ?? this.musicRainbow,
+      musicBgOpacity: musicBgOpacity ?? this.musicBgOpacity,
       showDate: showDate ?? this.showDate,
       showBattery: showBattery ?? this.showBattery,
     );
@@ -379,6 +395,10 @@ class WidgetConfig {
         'bgDim': bgDim,
         'musicBgImagePath': musicBgImagePath,
         'musicBgDim': musicBgDim,
+        'musicColor1': musicColor1,
+        'musicColor2': musicColor2,
+        'musicRainbow': musicRainbow,
+        'musicBgOpacity': musicBgOpacity,
         'showDate': showDate,
         'showBattery': showBattery,
       };
@@ -396,6 +416,10 @@ class WidgetConfig {
       bgDim: (json['bgDim'] as num?)?.toDouble() ?? 0.30,
       musicBgImagePath: json['musicBgImagePath'] as String?,
       musicBgDim: (json['musicBgDim'] as num?)?.toDouble() ?? 0.35,
+      musicColor1: (json['musicColor1'] as num?)?.toInt() ?? 0xFF7C4DFF,
+      musicColor2: (json['musicColor2'] as num?)?.toInt() ?? 0xFFEC4899,
+      musicRainbow: json['musicRainbow'] as bool? ?? false,
+      musicBgOpacity: (json['musicBgOpacity'] as num?)?.toDouble() ?? 0.90,
       showDate: json['showDate'] as bool? ?? true,
       showBattery: json['showBattery'] as bool? ?? true,
     );

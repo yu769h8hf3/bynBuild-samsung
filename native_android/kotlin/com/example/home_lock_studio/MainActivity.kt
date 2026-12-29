@@ -406,19 +406,22 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "getMusicState" -> {
+                        val mPrefs = getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
                         result.success(
                             mapOf(
                                 "isPlaying" to MusicLyricsService.isPlaying,
                                 "positionMs" to MusicLyricsService.positionMs,
                                 "durationMs" to MusicLyricsService.durationMs,
                                 "title" to MusicLyricsService.currentTitle,
+                                "currentPath" to MusicLyricsService.currentPath,
                                 "currentLyric" to MusicLyricsService.currentLyric,
                                 "lyricOffsetMs" to MusicLyricsService.lyricOffsetMs,
                                 "floatingTransparent" to MusicLyricsService.floatingTransparent,
                                 "repeatMode" to MusicLyricsService.repeatMode,
+                                "shuffle" to mPrefs.getBoolean("shuffle", false),
                                 "completedSeq" to MusicLyricsService.completedSeq,
-                                "widgetNavSeq" to getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE).getInt("widgetNavSeq", 0),
-                                "widgetNavDir" to getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE).getInt("widgetNavDir", 0),
+                                "widgetNavSeq" to mPrefs.getInt("widgetNavSeq", 0),
+                                "widgetNavDir" to mPrefs.getInt("widgetNavDir", 0),
                                 "floatingEnabled" to MusicLyricsService.floatingEnabled
                             )
                         )
@@ -478,13 +481,45 @@ class MainActivity : FlutterActivity() {
                             val style = call.argument<String>("style") ?: "transparent"
                             val bgPath = call.argument<String>("bgImagePath")
                             val bgDim = call.argument<Number>("bgDim")?.toFloat() ?: 0.35f
-                            val ed = prefs.edit().putString("musicWidgetStyle", style).putFloat("musicBgDim", bgDim)
+                            val color1 = call.argument<Number>("color1")?.toInt() ?: 0xFF7C4DFF.toInt()
+                            val color2 = call.argument<Number>("color2")?.toInt() ?: 0xFFEC4899.toInt()
+                            val rainbow = call.argument<Boolean>("rainbow") ?: false
+                            val bgOpacity = call.argument<Number>("bgOpacity")?.toFloat() ?: 0.90f
+                            val ed = prefs.edit()
+                                .putString("musicWidgetStyle", style)
+                                .putFloat("musicBgDim", bgDim)
+                                .putInt("musicColor1", color1)
+                                .putInt("musicColor2", color2)
+                                .putBoolean("musicRainbow", rainbow)
+                                .putFloat("musicBgOpacity", bgOpacity.coerceIn(0f, 1f))
                             if (bgPath.isNullOrBlank()) ed.remove("musicBgImagePath") else ed.putString("musicBgImagePath", bgPath)
                             ed.apply()
                             val count = MusicWidgetProvider.updateAll(this)
                             result.success(count)
                         } catch (e: Exception) {
                             result.error("WIDGET_ERROR", e.localizedMessage ?: "تعذّر تحديث ويدجت الأغاني", null)
+                        }
+                    }
+
+                    "syncMusicQueue" -> {
+                        try {
+                            val rawList = call.argument<List<Map<String, Any?>>>("songs") ?: emptyList()
+                            val arr = org.json.JSONArray()
+                            for (item in rawList) {
+                                val obj = org.json.JSONObject()
+                                obj.put("title", item["title"]?.toString() ?: "أغنية")
+                                obj.put("path", item["path"]?.toString() ?: "")
+                                obj.put("lyrics", item["lyrics"]?.toString() ?: "")
+                                arr.put(obj)
+                            }
+                            getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE)
+                                .edit()
+                                .putString("songQueueJson", arr.toString())
+                                .apply()
+                            MusicWidgetProvider.updateAll(this)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
                         }
                     }
 
@@ -753,6 +788,36 @@ class MainActivity : FlutterActivity() {
                     "botStopSpeak" -> {
                         tts?.stop()
                         result.success(true)
+                    }
+
+                    "extractAlbumArt" -> {
+                        val path = call.argument<String>("path") ?: ""
+                        if (path.isBlank() || !File(path).exists()) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        Thread {
+                            var outPath: String? = null
+                            val mmr = android.media.MediaMetadataRetriever()
+                            try {
+                                val hash = path.hashCode().toUInt().toString(16)
+                                val outFile = File(cacheDir, "album_art_${hash}.jpg")
+                                if (outFile.exists() && outFile.length() > 0L) {
+                                    outPath = outFile.absolutePath
+                                } else {
+                                    mmr.setDataSource(path)
+                                    val art = mmr.embeddedPicture
+                                    if (art != null && art.isNotEmpty()) {
+                                        outFile.writeBytes(art)
+                                        outPath = outFile.absolutePath
+                                    }
+                                }
+                            } catch (_: Exception) {
+                            } finally {
+                                try { mmr.release() } catch (_: Exception) {}
+                            }
+                            runOnUiThread { result.success(outPath) }
+                        }.start()
                     }
 
                     "extractEmbeddedLyrics" -> {
@@ -1089,10 +1154,22 @@ class MainActivity : FlutterActivity() {
                     MediaStore.Audio.Media.TITLE,
                     MediaStore.Audio.Media.DISPLAY_NAME,
                     MediaStore.Audio.Media.DATA,
-                    MediaStore.Audio.Media.IS_MUSIC
+                    MediaStore.Audio.Media.IS_MUSIC,
+                    MediaStore.Audio.Media.DURATION
                 )
                 val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
                 val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+                val blockedPathHints = listOf(
+                    "/call", "/recordings/call", "callrecord", "call_record",
+                    "voice notes", "whatsapp audio", "telegram audio",
+                    "/notifications/", "/ringtones/", "/alarms/",
+                    "voicerecorder", "voice_recorder", "sounds/voice"
+                )
+                val blockedNameHints = listOf(
+                    "تسجيل المكالمة", "مكالمة", "تسجيل صوتي",
+                    "call recording", "call_", "aud-", "ptt-",
+                    "whatsapp", "voice_note", "voice note", "recording_"
+                )
                 contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     projection,
@@ -1103,9 +1180,14 @@ class MainActivity : FlutterActivity() {
                     val titleIdx = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
                     val nameIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
                     val dataIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+                    val durIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
                     while (cursor.moveToNext()) {
                         val path = if (dataIdx >= 0) cursor.getString(dataIdx) else null
                         if (path.isNullOrBlank() || !seenPaths.add(path)) continue
+                        val duration = if (durIdx >= 0) cursor.getLong(durIdx) else 0L
+                        if (duration in 1L..29999L) continue
+                        val lowerPath = path.lowercase()
+                        if (blockedPathHints.any { lowerPath.contains(it) }) continue
                         val file = File(path)
                         if (!file.exists() || !file.canRead()) continue
                         val rawTitle = if (titleIdx >= 0) cursor.getString(titleIdx) else null
@@ -1115,6 +1197,8 @@ class MainActivity : FlutterActivity() {
                             !dispName.isNullOrBlank() -> dispName.substringBeforeLast(".")
                             else -> file.nameWithoutExtension
                         }
+                        val lowerTitle = (title + " " + (dispName ?: "")).lowercase()
+                        if (blockedNameHints.any { lowerTitle.contains(it) }) continue
                         val lyrics = EmbeddedLyricsExtractor.extract(file)
                         found.add(
                             mapOf(

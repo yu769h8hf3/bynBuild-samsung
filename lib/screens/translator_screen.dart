@@ -137,6 +137,15 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   }
 
   Future<void> _downloadPack(String code, String name) async {
+    if (_loadingModel != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('جاري تحميل لغة "${_nameFor(_loadingModel!)}" حالياً — استنى تخلص الأول'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     setState(() => _loadingModel = code);
     try {
       await NativeBridge.downloadTranslationModel(code);
@@ -149,7 +158,10 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('فشل التحميل: $e')),
+          SnackBar(
+            content: Text('فشل تحميل "$name": $e'),
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     } finally {
@@ -158,6 +170,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   }
 
   Future<void> _deletePack(String code, String name) async {
+    if (_loadingModel != null) return;
     setState(() => _loadingModel = code);
     try {
       await NativeBridge.deleteTranslationModel(code);
@@ -442,6 +455,33 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
             'حمّل اللغة مرة واحدة (~30-40 ميجا) وبعدها بتشتغل 100% بدون نت للأغاني والفيديوهات والنصوص.',
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
+          if (_loadingModel != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'جاري تحميل ${_nameFor(_loadingModel!)} (~30-40 ميجا)... يرجى الانتظار والتأكد من الإنترنت',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,

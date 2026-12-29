@@ -34,6 +34,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
   DateTime _now = DateTime.now();
   Timer? _timer;
   int _tab = 0;
+  StateSetter? _activeSheetSetter;
   bool _busy = false;
   bool _overlayRunning = false;
 
@@ -94,6 +95,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
 
   void _update(LockScreenConfig next) {
     setState(() => _cfg = next);
+    _activeSheetSetter?.call(() {});
     widget.onSaveConfig(next);
   }
 
@@ -206,7 +208,9 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (sCtx, setSheet) => DraggableScrollableSheet(
+        builder: (sCtx, setSheet) {
+          _activeSheetSetter = setSheet;
+          return DraggableScrollableSheet(
           initialChildSize: 0.62,
           minChildSize: 0.35,
           maxChildSize: 0.9,
@@ -214,7 +218,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
           builder: (_, controller) => ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+              filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
               child: Container(
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
@@ -276,10 +280,13 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                 ),
               ),
             ),
-          ),
-        ),
+            ),
+          );
+        },
       ),
-    );
+    ).whenComplete(() {
+      _activeSheetSetter = null;
+    });
   }
 
   @override
@@ -291,17 +298,18 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Blurred dark anime-couple backdrop
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0.28,
-              child: Image.asset(
-                'assets/characters/anime_couple.gif',
-                fit: BoxFit.cover,
+          // Fast lightweight neon atmospheric backdrop (zero GPU lag)
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF140D2A), Color(0xFF0A0818), Color(0xFF0B132B)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
               ),
             ),
           ),
-          // Deep purple/midnight neon atmospheric gradient
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -309,7 +317,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                   center: const Alignment(-0.85, 0.35),
                   radius: 1.0,
                   colors: [
-                    const Color(0xFF0EA5E9).withValues(alpha: 0.32),
+                    const Color(0xFF0EA5E9).withValues(alpha: 0.28),
                     Colors.transparent,
                   ],
                 ),
@@ -323,18 +331,10 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                   center: const Alignment(0.9, 0.42),
                   radius: 1.0,
                   colors: [
-                    const Color(0xFFD946EF).withValues(alpha: 0.36),
+                    const Color(0xFFD946EF).withValues(alpha: 0.30),
                     Colors.transparent,
                   ],
                 ),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-              child: Container(
-                color: const Color(0x99090714),
               ),
             ),
           ),
@@ -350,7 +350,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(28),
                     child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                      filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
@@ -641,7 +641,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
             child: Container(
               height: 70,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),

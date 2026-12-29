@@ -434,8 +434,9 @@ class _BotScreenState extends State<BotScreen> {
                     height: 86,
                     child: Image.asset(
                       _characterAsset(_cfg.shape),
+                      key: ValueKey(_cfg.shape),
                       fit: BoxFit.contain,
-                      gaplessPlayback: true,
+                      gaplessPlayback: false,
                     ),
                   ),
                   const SizedBox(width: 10),

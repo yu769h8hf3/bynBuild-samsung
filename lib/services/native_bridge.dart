@@ -207,13 +207,29 @@ class NativeBridge {
     required String style,
     String? bgImagePath,
     double bgDim = 0.35,
+    int color1 = 0xFF7C4DFF,
+    int color2 = 0xFFEC4899,
+    bool rainbow = false,
+    double bgOpacity = 0.90,
   }) async {
     final count = await _channel.invokeMethod<int>('updateMusicWidget', {
       'style': style,
       'bgImagePath': bgImagePath,
       'bgDim': bgDim,
+      'color1': color1,
+      'color2': color2,
+      'rainbow': rainbow,
+      'bgOpacity': bgOpacity,
     });
     return count ?? 0;
+  }
+
+  static Future<void> syncMusicQueue(List<Map<String, String>> songs) async {
+    try {
+      await _channel.invokeMethod<void>('syncMusicQueue', {
+        'songs': songs,
+      });
+    } catch (_) {}
   }
 
   static Future<bool> requestPinMusicWidget() async {
@@ -372,6 +388,14 @@ class NativeBridge {
     try {
       await _channel.invokeMethod<void>('botStopSpeak');
     } catch (_) {}
+  }
+
+  static Future<String?> extractAlbumArt(String path) async {
+    try {
+      return await _channel.invokeMethod<String>('extractAlbumArt', {'path': path});
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<String> extractEmbeddedLyrics(String path) async {
