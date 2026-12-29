@@ -66,7 +66,28 @@ class _StyleHomeAppState extends State<StyleHomeApp> {
         useMaterial3: true,
         colorSchemeSeed: seed,
         brightness: Brightness.light,
-        appBarTheme: const AppBarTheme(centerTitle: false),
+        scaffoldBackgroundColor: const Color(0xFFF4F5FA),
+        appBarTheme: const AppBarTheme(
+          centerTitle: false,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: seed.withValues(alpha: 0.10)),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          elevation: 0,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          )),
+        ),
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
@@ -75,7 +96,18 @@ class _StyleHomeAppState extends State<StyleHomeApp> {
         scaffoldBackgroundColor: const Color(0xFF0D0D14),
         appBarTheme: const AppBarTheme(
           centerTitle: false,
-          backgroundColor: Color(0xFF0D0D14),
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: Color(0xCC1C1D29),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: Color(0x227C7CFF)),
+          ),
         ),
       ),
       home: Directionality(

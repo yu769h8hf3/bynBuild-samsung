@@ -145,6 +145,12 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
       final dest =
           File('${folder.path}/${tag}_${DateTime.now().millisecondsSinceEpoch}.$ext');
       await File(picked.path).copy(dest.path);
+      // The selected image is now safely stored in app documents; discard the
+      // image_picker cache copy to prevent repeated imports from accumulating.
+      try {
+        final pickerTemp = File(picked.path);
+        if (await pickerTemp.exists()) await pickerTemp.delete();
+      } catch (_) {}
 
       if (isMusic) {
         _update(_cfg.copyWith(musicBgImagePath: dest.path));
@@ -1040,6 +1046,11 @@ class _WidgetsScreenState extends State<WidgetsScreen> {
         );
         await File(x.path).copy(dest.path);
         added.add(dest.path);
+        // The permanent copy is in memories_photos; remove the picker cache.
+        try {
+          final pickerTemp = File(x.path);
+          if (await pickerTemp.exists()) await pickerTemp.delete();
+        } catch (_) {}
       }
       _updateMem(_memCfg.copyWith(imagePaths: [..._memCfg.imagePaths, ...added]));
       if (mounted) {

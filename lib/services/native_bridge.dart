@@ -4,6 +4,19 @@ class NativeBridge {
   static const MethodChannel _channel =
       MethodChannel('com.example.home_lock_studio/native');
 
+  static void setVoiceTranscriptHandler(Future<void> Function(String text)? handler) {
+    if (handler == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'voiceTranscript') {
+        final text = call.arguments?.toString() ?? '';
+        if (text.trim().isNotEmpty) await handler(text.trim());
+      }
+    });
+  }
+
   static Future<bool> setWallpaper({
     required String path,
     required String target,
@@ -44,6 +57,14 @@ class NativeBridge {
       'notificationStyle': notificationStyle,
     });
     return result ?? false;
+  }
+
+  static Future<bool> requestRobotMicPermission() async {
+    try {
+      return await _channel.invokeMethod<bool>('requestRobotMicPermission') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> hasOverlayPermission() async {

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../models/app_models.dart';
 import '../services/native_bridge.dart';
@@ -16,12 +18,16 @@ class BotScreen extends StatefulWidget {
   final RobotConfig config;
   final ValueChanged<RobotConfig> onSaveConfig;
   final ValueChanged<int> onNavigateTab;
+  final String? initialVoiceText;
+  final int voiceSequence;
 
   const BotScreen({
     super.key,
     required this.config,
     required this.onSaveConfig,
     required this.onNavigateTab,
+    this.initialVoiceText,
+    this.voiceSequence = 0,
   });
 
   @override
@@ -33,6 +39,7 @@ class _BotScreenState extends State<BotScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   final List<_ChatMsg> _messages = [];
+  final List<String> _attachments = [];
   bool _robotRunning = false;
   bool _busy = false;
   bool _showCustomize = false;
@@ -43,6 +50,8 @@ class _BotScreenState extends State<BotScreen> {
   static const _shapes = <Map<String, String>>[
     {'key': 'robot', 'label': 'روبوت ببجي'},
     {'key': 'anime_chibi', 'label': 'أنمي كيوت'},
+    {'key': 'anime_boy', 'label': 'شخصية الولد'},
+    {'key': 'anime_girl', 'label': 'شخصية البنت'},
     {'key': 'mecha', 'label': 'آلي مدرّع'},
     {'key': 'cat_bot', 'label': 'قطة روبوت'},
     {'key': 'ghost', 'label': 'شبح لطيف'},
@@ -91,9 +100,25 @@ class _BotScreenState extends State<BotScreen> {
       false,
     ));
     _checkRunning();
+    if ((widget.initialVoiceText ?? '').trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleUserText(widget.initialVoiceText!.trim());
+      });
+    }
     _animTimer = Timer.periodic(const Duration(milliseconds: 90), (_) {
       if (mounted) setState(() => _tick++);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant BotScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.voiceSequence != oldWidget.voiceSequence &&
+        (widget.initialVoiceText ?? '').trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleUserText(widget.initialVoiceText!.trim());
+      });
+    }
   }
 
   Future<void> _checkRunning() async {
@@ -142,6 +167,17 @@ class _BotScreenState extends State<BotScreen> {
           }
           return;
         }
+        final micGranted = await NativeBridge.requestRobotMicPermission();
+        if (!micGranted) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('اسمح باستخدام الميكروفون عشان تقدر تتكلم مع الروبوت من الشاشة مباشرة.'),
+              ),
+            );
+          }
+          return;
+        }
         final ok = await NativeBridge.startRobotOverlay(
           shape: _cfg.shape,
           name: _cfg.name,
@@ -176,6 +212,41 @@ class _BotScreenState extends State<BotScreen> {
         );
       }
     }
+  }
+
+  Future<void> _pickAttachment() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (context) => SafeArea(
+        child: Wrap(children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('اختيار صورة'), onTap: () => Navigator.pop(context, 'image')),
+          ListTile(leading: const Icon(Icons.insert_drive_file_outlined), title: const Text('اختيار ملفات'), onTap: () => Navigator.pop(context, 'files')),
+        ]),
+      ),
+    );
+    if (choice == null) return;
+    try {
+      if (choice == 'image') {
+        final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88);
+        if (image != null && mounted) setState(() => _attachments.add(image.path));
+      } else {
+        final result = await FilePicker.platform.pickFiles(allowMultiple: true, withData: false);
+        if (result != null && mounted) {
+          setState(() => _attachments.addAll(result.files.map((f) => f.path).whereType<String>()));
+        }
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر إرفاق الملف: $e')));
+    }
+  }
+
+  void _sendWithAttachments() {
+    final names = _attachments.map((p) => p.split('/').last).join('، ');
+    final typed = _inputCtrl.text.trim();
+    final message = [if (typed.isNotEmpty) typed, if (_attachments.isNotEmpty) 'المرفقات: $names'].join('\n');
+    _attachments.clear();
+    _handleUserText(message);
   }
 
   void _addMsg(String text, bool isUser) {
@@ -347,13 +418,21 @@ class _BotScreenState extends State<BotScreen> {
                   SizedBox(
                     width: 82,
                     height: 82,
-                    child: CustomPaint(
-                      painter: _MiniPetPainter(
-                        shape: _cfg.shape,
-                        color: Color(_cfg.colorValue),
-                        tick: _tick,
-                      ),
-                    ),
+                    child: (_cfg.shape == 'anime_boy' || _cfg.shape == 'anime_girl')
+                        ? Image.asset(
+                            _cfg.shape == 'anime_boy'
+                                ? 'assets/characters/anime_boy.gif'
+                                : 'assets/characters/anime_girl.gif',
+                            fit: BoxFit.contain,
+                            gaplessPlayback: true,
+                          )
+                        : CustomPaint(
+                            painter: _MiniPetPainter(
+                              shape: _cfg.shape,
+                              color: Color(_cfg.colorValue),
+                              tick: _tick,
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -535,13 +614,35 @@ class _BotScreenState extends State<BotScreen> {
             ),
           ),
 
-          // Input bar with Voice button
+          if (_attachments.isNotEmpty)
+            SizedBox(
+              height: 42,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: _attachments.map((path) => Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: InputChip(
+                    avatar: const Icon(Icons.attach_file, size: 16),
+                    label: Text(path.split('/').last, overflow: TextOverflow.ellipsis),
+                    onDeleted: () => setState(() => _attachments.remove(path)),
+                  ),
+                )).toList(),
+              ),
+            ),
+
+          // Input bar with Voice and attachment buttons
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
               child: Row(
                 children: [
+                  IconButton(
+                    tooltip: 'إرفاق صورة أو ملف',
+                    onPressed: _pickAttachment,
+                    icon: const Icon(Icons.attach_file_rounded),
+                  ),
                   IconButton.filledTonal(
                     tooltip: 'تحدث بصوتك',
                     onPressed: _startVoice,
@@ -566,7 +667,7 @@ class _BotScreenState extends State<BotScreen> {
                   const SizedBox(width: 6),
                   IconButton.filled(
                     tooltip: 'إرسال',
-                    onPressed: () => _handleUserText(_inputCtrl.text),
+                    onPressed: _sendWithAttachments,
                     icon: const Icon(Icons.send_rounded),
                   ),
                 ],

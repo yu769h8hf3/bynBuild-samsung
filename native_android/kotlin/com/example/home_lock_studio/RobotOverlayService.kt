@@ -8,10 +8,18 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.pm.PackageManager
+import android.Manifest
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Movie
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -20,6 +28,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Gravity
@@ -48,8 +57,13 @@ class RobotOverlayService : Service() {
     private var rootView: LinearLayout? = null
     private var bubbleTv: TextView? = null
     private var actionsRow: LinearLayout? = null
+    private var moreRow: LinearLayout? = null
     private var robotView: PetCanvasView? = null
     private var params: WindowManager.LayoutParams? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var directTts: TextToSpeech? = null
+    private var directTtsReady = false
+    private var isListening = false
 
     private var shape: String = "robot"
     private var bodyColor: Int = Color.parseColor("#7C4DFF")
@@ -110,6 +124,19 @@ class RobotOverlayService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         updateScreenSize()
         createNotificationChannel()
+        try {
+            directTts = TextToSpeech(applicationContext) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val languageResult = directTts?.setLanguage(Locale("ar", "EG"))
+                    directTtsReady = languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                        languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                    if (!directTtsReady) {
+                        directTts?.setLanguage(Locale("ar"))
+                        directTtsReady = true
+                    }
+                }
+            }
+        } catch (_: Exception) { }
     }
 
     private fun updateScreenSize() {
@@ -235,34 +262,27 @@ class RobotOverlayService : Service() {
             }
         }
 
-        actions.addView(makeBtn("🎤") {
-            val open = Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                putExtra("openBotVoice", true)
+        fun makeMiniBtn(label: String, onClick: () -> Unit): TextView {
+            return TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(9, 8, 9, 8)
+                setOnClickListener { onClick() }
             }
-            startActivity(open)
-            showActions = false
-            actions.visibility = View.GONE
+        }
+
+        actions.addView(makeBtn("🎤 تحدث معي") {
+            startDirectListening()
         })
-        actions.addView(makeBtn("♪") {
-            val svc = Intent(this, MusicLyricsService::class.java).apply {
-                action = MusicLyricsService.ACTION_TOGGLE
-            }
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc)
-                else startService(svc)
-            } catch (_: Exception) {
-            }
-            showBubble(if (MusicLyricsService.isPlaying) "تمام، وقّفت الأغنية مؤقتاً" else "شغّلتلك الأغنية ♪")
+        actions.addView(makeBtn("🧰 أدوات") {
+            showBubble("الأدوات: التطبيقات والمهام والرسم ومشاركة الشاشة من قائمة المزيد.")
+            moreRow?.visibility = View.GONE
         })
-        actions.addView(makeBtn("🏠") {
-            val open = Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                putExtra("openBotTab", true)
-            }
-            startActivity(open)
-            showActions = false
-            actions.visibility = View.GONE
+        actions.addView(makeBtn("⋯ المزيد") {
+            val next = moreRow
+            if (next != null) next.visibility = if (next.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         })
         actions.addView(makeBtn("✕") {
             isRunning = false
@@ -270,6 +290,43 @@ class RobotOverlayService : Service() {
             stopSelf()
         })
         actionsRow = actions
+
+        val more = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(8, 5, 8, 5)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(225, 20, 24, 38))
+                cornerRadius = 26f
+                setStroke(1, Color.argb(120, 255, 255, 255))
+            }
+        }
+        more.addView(makeMiniBtn("♫ الموسيقى") {
+            val svc = Intent(this, MusicLyricsService::class.java).apply { action = MusicLyricsService.ACTION_TOGGLE }
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc)
+            } catch (_: Exception) { showBubble("تعذّر التحكم في الموسيقى.") }
+            showBubble("تم إرسال أمر تشغيل/إيقاف الموسيقى.")
+            more.visibility = View.GONE
+        })
+        more.addView(makeMiniBtn("📱 التطبيقات") {
+            openOverlayAction("openAppPicker")
+            more.visibility = View.GONE
+        })
+        more.addView(makeMiniBtn("📋 المهام") {
+            openOverlayAction("openTasks")
+            more.visibility = View.GONE
+        })
+        more.addView(makeMiniBtn("✍️ ارسم") {
+            openOverlayAction("openDrawPad")
+            more.visibility = View.GONE
+        })
+        more.addView(makeMiniBtn("🖥 الشاشة") {
+            openOverlayAction("openScreenShare")
+            more.visibility = View.GONE
+        })
+        moreRow = more
 
         val pet = PetCanvasView(this, shape, bodyColor)
         val petSize = 190
@@ -283,7 +340,35 @@ class RobotOverlayService : Service() {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = 6 })
+        container.addView(more, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 4 })
         container.addView(pet, petLp)
+
+        // Keep the microphone directly on the floating character so the user
+        // does not need to open the small actions menu first.
+        val directMic = TextView(this).apply {
+            text = "🎤 تحدث معي"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(18, 8, 18, 8)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(225, 25, 25, 40))
+                cornerRadius = 28f
+                setStroke(2, bodyColor)
+            }
+            setOnClickListener {
+                // Start speech recognition inside the foreground overlay service.
+                // The main app screen is not opened when the user taps this button.
+                startDirectListening()
+            }
+        }
+        container.addView(directMic, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = 4 })
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -365,6 +450,155 @@ class RobotOverlayService : Service() {
         }
     }
 
+    private fun openOverlayAction(actionName: String) {
+        try {
+            val open = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(actionName, true)
+            }
+            startActivity(open)
+        } catch (_: Exception) {
+            showBubble("مش قادر أفتح الأداة دلوقتي.")
+        }
+    }
+
+    private fun startDirectListening() {
+        if (isListening) {
+            try { speechRecognizer?.stopListening() } catch (_: Exception) { }
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            showBubble("اسمح للميكروفون من داخل التطبيق أول مرة، وبعدها هتكلمني من هنا مباشرة.")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            showBubble("خدمة تحويل الصوت إلى نص غير متاحة على الجهاز.")
+            return
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val notification = buildRobotNotification()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    startForeground(
+                        NOTIF_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    )
+                } else {
+                    startForeground(NOTIF_ID, notification)
+                }
+            }
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(applicationContext).also { recognizer ->
+                    recognizer.setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: android.os.Bundle?) {
+                            isListening = true
+                            showBubble("سامعك… اتكلم دلوقتي 🎤")
+                        }
+                        override fun onBeginningOfSpeech() { showBubble("مكمل معاك…") }
+                        override fun onRmsChanged(rmsdB: Float) { }
+                        override fun onBufferReceived(buffer: ByteArray?) { }
+                        override fun onEndOfSpeech() {
+                            isListening = false
+                            showBubble("ثانية واحدة، بفهم كلامك…")
+                        }
+                        override fun onError(error: Int) {
+                            isListening = false
+                            val message = when (error) {
+                                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "ما سمعتش كلام واضح. اضغط الميكروفون وجرب تاني."
+                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "إذن الميكروفون غير مفعّل."
+                                else -> "حصلت مشكلة في سماعك. جرّب مرة تانية."
+                            }
+                            showBubble(message)
+                            speakDirect(message)
+                        }
+                        override fun onResults(results: android.os.Bundle?) {
+                            isListening = false
+                            val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                ?.firstOrNull()?.trim().orEmpty()
+                            if (spoken.isBlank()) {
+                                showBubble("ما وصلنيش كلام. جرب تاني.")
+                            } else {
+                                handleDirectVoice(spoken)
+                            }
+                        }
+                        override fun onPartialResults(partialResults: android.os.Bundle?) { }
+                        override fun onEvent(eventType: Int, params: android.os.Bundle?) { }
+                    })
+                }
+            }
+            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            isListening = true
+            speechRecognizer?.startListening(speechIntent)
+        } catch (_: SecurityException) {
+            isListening = false
+            val message = "أندرويد منع تشغيل الميكروفون في الخلفية. افتح التطبيق وفعّل إذن الميكروفون ثم جرّب تاني."
+            showBubble(message)
+            speakDirect(message)
+        } catch (_: Exception) {
+            isListening = false
+            val message = "مش قادر أشغّل الميكروفون دلوقتي."
+            showBubble(message)
+            speakDirect(message)
+        }
+    }
+
+    private fun handleDirectVoice(spoken: String) {
+        showBubble("أنت: $spoken")
+        val q = spoken.lowercase(Locale("ar", "EG"))
+        val reply = when {
+            q.contains("السلام عليكم") -> "وعليكم السلام ورحمة الله، عامل إيه؟"
+            q.contains("اسمك") -> "أنا $botName، مساعدك الموجود على الشاشة."
+            q.contains("عامل ايه") || q.contains("عامل إيه") || q.contains("اخبارك") || q.contains("أخبارك") -> "أنا تمام، وجاهز أساعدك. قولّي محتاج إيه؟"
+            q.contains("الساعة") || q.contains("الوقت") -> "الوقت دلوقتي " + java.text.SimpleDateFormat("h:mm a", Locale("ar", "EG")).format(java.util.Date())
+            q.contains("شغل") && (q.contains("موسيقى") || q.contains("أغنية") || q.contains("اغنية")) -> {
+                val musicIntent = Intent(this, MusicLyricsService::class.java).apply { action = MusicLyricsService.ACTION_TOGGLE }
+                try { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(musicIntent) else startService(musicIntent) } catch (_: Exception) { }
+                "حاضر، نفذت أمر الموسيقى."
+            }
+            q.contains("اخفي") || q.contains("اختفي") || q.contains("اقفل الروبوت") -> {
+                handler.postDelayed({
+                    isRunning = false
+                    removeOverlay()
+                    stopSelf()
+                }, 1800L)
+                "حاضر، هختفي دلوقتي."
+            }
+            q.contains("شكرا") || q.contains("شكرًا") -> "العفو، أنا موجود لو احتجتني."
+            q.contains("بحبك") -> "وأنا سعيد إني أكون مساعدك."
+            else -> "سمعتك بتقول: $spoken. أقدر أنفذ أوامر بسيطة من هنا. للمحادثة الذكية الكاملة افتح شاشة البوت داخل التطبيق."
+        }
+        showBubble(reply)
+        speakDirect(reply)
+    }
+
+    private fun speakDirect(text: String) {
+        if (directTtsReady) {
+            try { directTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "overlay_reply") } catch (_: Exception) { }
+        }
+    }
+
+    private fun buildRobotNotification(): Notification {
+        val openIntent = Intent(this, MainActivity::class.java)
+        val pending = PendingIntent.getActivity(
+            this, 0, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID)
+            else @Suppress("DEPRECATION") Notification.Builder(this)
+        return builder.setContentTitle("$botName • روبوت الشاشة")
+            .setContentText("متفاعل معاك على الشاشة")
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setContentIntent(pending).setOngoing(true).build()
+    }
+
     private fun removeOverlay() {
         handler.removeCallbacksAndMessages(null)
         val v = rootView ?: return
@@ -378,32 +612,17 @@ class RobotOverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        try { speechRecognizer?.destroy() } catch (_: Exception) { }
+        speechRecognizer = null
+        try { directTts?.stop(); directTts?.shutdown() } catch (_: Exception) { }
+        directTts = null
         removeOverlay()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startForegroundSafe() {
-        val openIntent = Intent(this, MainActivity::class.java)
-        val pending = PendingIntent.getActivity(
-            this,
-            0,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
-        val notif = builder
-            .setContentTitle("$botName • روبوت الشاشة")
-            .setContentText("متفاعل معاك على الشاشة")
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .build()
+        val notif = buildRobotNotification()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -430,15 +649,37 @@ class RobotOverlayService : Service() {
     ) : View(context) {
         private var tick = 0
         private var walking = true
+        private var characterMovie: Movie? = null
+        private val moviePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 5f
         }
 
+        init {
+            loadCharacterMovie()
+        }
+
+        private fun loadCharacterMovie() {
+            val assetName = when (shape) {
+                "anime_boy" -> "characters/anime_boy.gif"
+                "anime_girl" -> "characters/anime_girl.gif"
+                else -> null
+            }
+            characterMovie = try {
+                if (assetName == null) null else context.assets.open(assetName).use {
+                    Movie.decodeStream(it)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         fun updateStyle(newShape: String, newColor: Int) {
             shape = newShape
             bodyColor = newColor
+            loadCharacterMovie()
             invalidate()
         }
 
@@ -457,6 +698,22 @@ class RobotOverlayService : Service() {
             val bob = (sin(tick * 0.25) * 6f).toFloat()
             val legSwing = if (walking) (sin(tick * 0.45) * 10f).toFloat() else 0f
             val blink = (tick % 45) in 42..44
+
+            val movie = characterMovie
+            if (movie != null && movie.width() > 0 && movie.height() > 0) {
+                val duration = movie.duration().coerceAtLeast(1)
+                movie.setTime((SystemClock.uptimeMillis() % duration).toInt())
+                val scale = minOf(w / movie.width().toFloat(), h / movie.height().toFloat())
+                val drawW = movie.width() * scale
+                val drawH = movie.height() * scale
+                canvas.save()
+                canvas.translate((w - drawW) / 2f, (h - drawH) / 2f)
+                canvas.scale(scale, scale)
+                movie.draw(canvas, 0f, 0f, moviePaint)
+                canvas.restore()
+                postInvalidateDelayed(45L)
+                return
+            }
 
             // Soft shadow
             paint.color = Color.argb(60, 0, 0, 0)

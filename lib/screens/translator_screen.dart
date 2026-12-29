@@ -194,8 +194,9 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('المترجم بدون نت'),
+        title: const Text('الترجمة'),
         actions: [
           IconButton(
             tooltip: 'تحديث حزم اللغات',
@@ -207,8 +208,49 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [
+                  cs.primary.withValues(alpha: 0.22),
+                  cs.tertiary.withValues(alpha: 0.10),
+                  cs.surface.withValues(alpha: 0.72),
+                ],
+              ),
+              border: Border.all(color: cs.primary.withValues(alpha: 0.16)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: cs.surface.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(Icons.translate_rounded, color: cs.primary, size: 28),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('ترجم بسهولة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                      SizedBox(height: 4),
+                      Text('كتابة أو صوت • مع إمكانية العمل دون إنترنت بعد تنزيل حزم اللغات', style: TextStyle(fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Card(
-            color: cs.surfaceContainerHigh,
+            color: cs.surfaceContainerHigh.withValues(alpha: 0.78),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(

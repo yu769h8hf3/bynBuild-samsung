@@ -1,13 +1,17 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/app_models.dart';
 import '../services/storage_service.dart';
+import '../services/native_bridge.dart';
+import '../services/wallpaper_renderer.dart';
 import 'bot_screen.dart';
 import 'lock_studio_screen.dart';
 import 'music_screen.dart';
+import 'translator_screen.dart';
 import 'settings_screen.dart';
 import 'wallpapers_screen.dart';
 import 'widgets_screen.dart';
@@ -39,11 +43,29 @@ class _HomeShellState extends State<HomeShell> {
   WidgetConfig _widgetConfig = const WidgetConfig();
   MemoriesConfig _memoriesConfig = const MemoriesConfig();
   RobotConfig _robotConfig = const RobotConfig();
+  String? _pendingBotVoiceText;
+  int _botVoiceSequence = 0;
 
   @override
   void initState() {
     super.initState();
+    // Prune only renderer-owned temporary exports; never touch user files.
+    WallpaperRenderer.cleanupTemporaryFiles();
+    NativeBridge.setVoiceTranscriptHandler((text) async {
+      if (!mounted) return;
+      setState(() {
+        _pendingBotVoiceText = text;
+        _botVoiceSequence++;
+        _index = 4;
+      });
+    });
     _loadAll();
+  }
+
+  @override
+  void dispose() {
+    NativeBridge.setVoiceTranscriptHandler(null);
+    super.dispose();
   }
 
   Future<void> _loadAll() async {
@@ -84,6 +106,12 @@ class _HomeShellState extends State<HomeShell> {
         File(picked.path),
         'خلفيتي ${_customWallpapers.length + 1}',
       );
+      // image_picker stores a temporary copy in cache. The app has copied it
+      // into its permanent wallpapers folder, so remove the picker copy.
+      try {
+        final pickedFile = File(picked.path);
+        if (await pickedFile.exists()) await pickedFile.delete();
+      } catch (_) {}
       final updated = [item, ..._customWallpapers];
       await widget.storage.saveCustomWallpapers(updated);
       if (mounted) {
@@ -195,18 +223,35 @@ class _HomeShellState extends State<HomeShell> {
             config: _robotConfig,
             onSaveConfig: _saveRobotConfig,
             onNavigateTab: (i) => setState(() => _index = i),
+            initialVoiceText: _pendingBotVoiceText,
+            voiceSequence: _botVoiceSequence,
           ),
           SettingsScreen(
             settings: widget.homeSettings,
             onSave: widget.onHomeSettingsChanged,
             onAddWallpaper: _addFromGallery,
           ),
+          const TranslatorScreen(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
+      extendBody: true,
+      bottomNavigationBar: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: NavigationBar(
+            height: 76,
+            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xCC171923)
+                : const Color(0xCCFFFFFF),
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+            labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+            selectedIndex: _index,
+            onDestinationSelected: (i) {
+              setState(() => _index = i);
+            },
+            destinations: const [
           NavigationDestination(
             icon: Icon(Icons.wallpaper_outlined),
             selectedIcon: Icon(Icons.wallpaper_rounded),
@@ -235,9 +280,16 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings_rounded),
-            label: 'الرئيسية',
+            label: 'الإعدادات',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.translate_outlined),
+            selectedIcon: Icon(Icons.translate_rounded),
+            label: 'الترجمة',
           ),
         ],
+          ),
+        ),
       ),
     );
   }

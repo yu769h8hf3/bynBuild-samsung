@@ -40,6 +40,8 @@ jobs:
           cp -f native_android/res/xml/*.xml android/app/src/main/res/xml/
           cp -f native_android/res/drawable/*.xml android/app/src/main/res/drawable/
           cp -f native_android/res/values/*.xml android/app/src/main/res/values/
+          mkdir -p android/app/src/main/assets/characters
+          cp -f native_android/assets/characters/*.gif android/app/src/main/assets/characters/
 
       - name: Patch AndroidManifest.xml and Gradle config
         run: |
@@ -58,6 +60,8 @@ jobs:
               "android.permission.SYSTEM_ALERT_WINDOW",
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+              "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+              "android.permission.RECORD_AUDIO",
               "android.permission.POST_NOTIFICATIONS",
               "android.permission.READ_MEDIA_AUDIO",
               "android.permission.READ_MEDIA_IMAGES",
@@ -84,6 +88,19 @@ jobs:
               "com.samsung.systemui.lockstar",
               "com.samsung.android.app.clockface",
           ]
+          # Permit listing launchable apps for the user's explicit app-picker action.
+          launcher_query = "<intent><action android:name=\"android.intent.action.MAIN\" /><category android:name=\"android.intent.category.LAUNCHER\" /></intent>"
+          if launcher_query.strip() not in text:
+              q_match = re.search(r'<queries\b[^>]*>', text)
+              if q_match:
+                  pos = q_match.end()
+                  text = text[:pos] + "\n" + launcher_query + text[pos:]
+              else:
+                  q_block = "\n    <queries>\n" + launcher_query + "\n    </queries>\n"
+                  m = re.search(r'<application\b', text)
+                  if not m:
+                      raise RuntimeError("Could not find <application> tag for launcher visibility query")
+                  text = text[:m.start()] + q_block + text[m.start():]
           missing_pkgs = [f'        <package android:name="{pkg}" />' for pkg in samsung_pkgs if pkg not in text]
           if missing_pkgs:
               q_match = re.search(r'<queries\b[^>]*>', text)
@@ -188,10 +205,21 @@ jobs:
             <service
             android:name=".RobotOverlayService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Interactive roaming assistant overlay" />
+                android:value="Interactive roaming assistant overlay with user-initiated voice input" />
+            </service>''',
+              "AssistantQuickTileService": '''
+            <service
+            android:name=".AssistantQuickTileService"
+            android:label="المساعد العائم"
+            android:icon="@drawable/ic_assistant_quick_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
             </service>''',
           }
 
@@ -237,6 +265,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate app launcher icon
+        run: dart run flutter_launcher_icons
 
       - name: Build release APK
         run: flutter build apk --release --no-tree-shake-icons

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/native_bridge.dart';
-import 'translator_screen.dart';
 
 class MusicScreen extends StatefulWidget {
   final List<SongItem> songs;
@@ -446,14 +445,6 @@ class _MusicScreenState extends State<MusicScreen> {
         title: const Text('الأغاني والكلمات'),
         actions: [
           IconButton(
-            tooltip: 'المترجم بدون نت',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const TranslatorScreen()),
-            ),
-            icon: const Icon(Icons.translate_rounded),
-          ),
-          IconButton(
             tooltip: 'مخارج الصوت (سماعة / بلوتوث)',
             onPressed: () => NativeBridge.openAudioOutput(),
             icon: const Icon(Icons.speaker_group_rounded),
@@ -474,21 +465,35 @@ class _MusicScreenState extends State<MusicScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            color: cs.surfaceContainerHigh,
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF38204F), Color(0xFF171827), Color(0xFF10121B)],
+              ),
+              boxShadow: [BoxShadow(color: const Color(0xFFB34DAB).withValues(alpha: .16), blurRadius: 24, offset: const Offset(0, 10))],
+              border: Border.all(color: Colors.white.withValues(alpha: .08)),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        backgroundColor: cs.primaryContainer,
-                        child: Icon(Icons.music_note_rounded,
-                            color: cs.onPrimaryContainer),
+                      Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: const LinearGradient(colors: [Color(0xFFFF77B7), Color(0xFF7546B8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 14, offset: const Offset(0, 7))],
+                        ),
+                        child: const Icon(Icons.album_rounded, color: Colors.white, size: 48),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,7 +505,7 @@ class _MusicScreenState extends State<MusicScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 15),
+                                  color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                             ),
                             Text(
                               _currentLyric.isEmpty
@@ -509,7 +514,7 @@ class _MusicScreenState extends State<MusicScreen> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  color: cs.primary,
+                                  color: const Color(0xFFFFA7D1),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500),
                             ),
@@ -519,13 +524,16 @@ class _MusicScreenState extends State<MusicScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Slider(
+                  SliderTheme(
+                    data: SliderTheme.of(context).copyWith(activeTrackColor: const Color(0xFFFF77B7), thumbColor: Colors.white, inactiveTrackColor: Colors.white24),
+                    child: Slider(
                     value: sliderVal,
                     min: 0,
                     max: sliderMax,
                     onChanged: _durationMs > 0
                         ? (v) => NativeBridge.seekMusic(v.round())
                         : null,
+                    ),
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

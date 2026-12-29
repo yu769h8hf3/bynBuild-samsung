@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../services/native_bridge.dart';
+import 'video_player_screen.dart';
 import 'photo_editor_screen.dart';
 
 class DevicePhotosView extends StatefulWidget {
@@ -230,18 +231,41 @@ class _DeviceVideosViewState extends State<DeviceVideosView> {
             itemBuilder: (_, i) {
               final v = _videos[i];
               return Card(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsets.only(bottom: 10),
+                clipBehavior: Clip.antiAlias,
                 child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.play_arrow_rounded),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  leading: Container(
+                    width: 68,
+                    height: 66,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: const LinearGradient(colors: [Color(0xFF26345D), Color(0xFF9B4D8D)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    ),
+                    child: const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 38),
                   ),
-                  title: Text(v['title'] ?? 'فيديو', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('المدة: ${_fmtDur(v['durationMs'] ?? '0')} • اضغط للتشغيل والقص'),
-                  trailing: const Icon(Icons.content_cut_rounded, size: 20),
-                  onTap: () => NativeBridge.openVideoEditor(
-                    v['path'] ?? '',
-                    v['title'] ?? 'فيديو',
+                  title: Text(v['title'] ?? 'فيديو', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text('المدة ${_fmtDur(v['durationMs'] ?? '0')}  •  تشغيل ومشاهدة', style: const TextStyle(fontSize: 11.5)),
                   ),
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'المزيد',
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        NativeBridge.openVideoEditor(v['path'] ?? '', v['title'] ?? 'فيديو');
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.content_cut_rounded), title: Text('قص وتعديل الفيديو'), dense: true)),
+                    ],
+                  ),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => VideoPlayerScreen(
+                      path: v['path'] ?? '',
+                      title: v['title'] ?? 'فيديو',
+                    ),
+                  )),
                 ),
               );
             },

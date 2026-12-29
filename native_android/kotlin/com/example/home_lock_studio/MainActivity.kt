@@ -2,6 +2,7 @@ package com.example.home_lock_studio
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.provider.MediaStore
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
@@ -10,6 +11,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -29,7 +39,11 @@ class MainActivity : FlutterActivity() {
     private var pendingAudioResult: MethodChannel.Result? = null
     private val voiceReq = 7302
     private var pendingVoiceResult: MethodChannel.Result? = null
+    private var nativeChannel: MethodChannel? = null
+    private var overlayVoicePending = false
     private val audioPermReq = 7303
+    private val robotMicPermReq = 7306
+    private var pendingRobotMicPermissionResult: MethodChannel.Result? = null
     private var pendingScanResult: MethodChannel.Result? = null
     private val imgPermReq = 7304
     private var pendingImgResult: MethodChannel.Result? = null
@@ -45,6 +59,157 @@ class MainActivity : FlutterActivity() {
         "com.samsung.systemui.lockstar",
         "com.samsung.android.app.clockface"
     )
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        overlayActionHandled = false
+        maybeStartOverlayVoiceCapture()
+        handleOverlayActionIntent()
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        maybeStartOverlayVoiceCapture()
+        handleOverlayActionIntent()
+    }
+
+    private var overlayActionHandled = false
+
+    private fun handleOverlayActionIntent() {
+        if (overlayActionHandled) return
+        val i = intent ?: return
+        when {
+            i.getBooleanExtra("openAppPicker", false) -> {
+                i.removeExtra("openAppPicker"); overlayActionHandled = true; showInstalledApps()
+            }
+            i.getBooleanExtra("openTasks", false) -> {
+                i.removeExtra("openTasks"); overlayActionHandled = true; showAssistantTasks()
+            }
+            i.getBooleanExtra("openDrawPad", false) -> {
+                i.removeExtra("openDrawPad"); overlayActionHandled = true; showDrawingPad()
+            }
+            i.getBooleanExtra("openScreenShare", false) -> {
+                i.removeExtra("openScreenShare"); overlayActionHandled = true; showScreenShareInfo()
+            }
+        }
+    }
+
+    private fun showInstalledApps() {
+        try {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(launcher, 0)
+            }.filter { it.activityInfo.packageName != packageName }
+                .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
+            if (apps.isEmpty()) {
+                Toast.makeText(this, "لم أجد تطبيقات قابلة للفتح", Toast.LENGTH_SHORT).show(); return
+            }
+            val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("افتح تطبيق")
+                .setItems(labels) { _, which ->
+                    val info = apps[which].activityInfo
+                    val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setClassName(info.packageName, info.name)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { startActivity(launch) } catch (_: Exception) {
+                        Toast.makeText(this, "تعذّر فتح التطبيق", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "تعذّر عرض التطبيقات", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showAssistantTasks() {
+        val prefs = getSharedPreferences("assistant_tasks", Context.MODE_PRIVATE)
+        val tasks = prefs.getStringSet("items", emptySet())?.toMutableList() ?: mutableListOf()
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 4) }
+        val input = EditText(this).apply { hint = "اكتب مهمة جديدة" }
+        list.addView(input)
+        val taskText = if (tasks.isEmpty()) "لا توجد مهام محفوظة حالياً" else tasks.joinToString("
+") { "• $it" }
+        val current = android.widget.TextView(this).apply { text = taskText; textSize = 15f; setPadding(0, 12, 0, 12) }
+        list.addView(current)
+        AlertDialog.Builder(this)
+            .setTitle("مهامي")
+            .setView(list)
+            .setPositiveButton("إضافة") { _, _ ->
+                val value = input.text.toString().trim()
+                if (value.isNotEmpty()) {
+                    tasks.add(value)
+                    prefs.edit().putStringSet("items", tasks.toSet()).apply()
+                    Toast.makeText(this, "تمت إضافة المهمة", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("مسح المهام") { _, _ ->
+                prefs.edit().remove("items").apply()
+                Toast.makeText(this, "تم مسح قائمة المهام", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun showDrawingPad() {
+        val pad = AssistantDrawingView(this)
+        val holder = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 12, 16, 8)
+            addView(pad, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 520))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ارسم للمساعد")
+            .setView(holder)
+            .setPositiveButton("حفظ الرسم") { _, _ ->
+                try {
+                    val bitmap = Bitmap.createBitmap(pad.width.coerceAtLeast(1), pad.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    canvas.drawColor(Color.WHITE)
+                    pad.draw(canvas)
+                    val file = File(cacheDir, "assistant_drawing_${System.currentTimeMillis()}.png")
+                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    Toast.makeText(this, "تم حفظ الرسم. أرفقه في محادثة المساعد ليتمكن من مراجعته.", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "تعذّر حفظ الرسم", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("مسح الرسم") { _, _ -> pad.clearDrawing() }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun showScreenShareInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("مشاركة الشاشة")
+            .setMessage("مشاركة الشاشة تحتاج موافقتك من نافذة أندرويد، كما أن فهم محتوى الشاشة وإرساله للمساعد يحتاج ربط محرك ذكاء اصطناعي يدعم الصور أو الشاشة. النسخة الحالية محلية، لذلك لم أفعّل التقاطاً خفياً للشاشة.")
+            .setPositiveButton("حسناً", null)
+            .show()
+    }
+
+    private fun maybeStartOverlayVoiceCapture() {
+        if (!intent.getBooleanExtra("openBotVoice", false) || overlayVoicePending) return
+        intent.removeExtra("openBotVoice")
+        overlayVoicePending = true
+        try {
+            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "اتكلم مع الشخصية")
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(speechIntent, voiceReq)
+        } catch (_: Exception) {
+            overlayVoicePending = false
+            nativeChannel?.invokeMethod("voiceTranscript", "")
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -62,8 +227,8 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
+        nativeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        nativeChannel?.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "setWallpaper" -> {
                         val path = call.argument<String>("path")
@@ -446,6 +611,15 @@ class MainActivity : FlutterActivity() {
                         result.success(RobotOverlayService.isRunning)
                     }
 
+                    "requestRobotMicPermission" -> {
+                        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            result.success(true)
+                        } else {
+                            pendingRobotMicPermissionResult = result
+                            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), robotMicPermReq)
+                        }
+                    }
+
                     "startVoiceInput" -> {
                         try {
                             val lang = call.argument<String>("lang") ?: "ar-EG"
@@ -724,13 +898,19 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == voiceReq) {
+            val matches = if (resultCode == Activity.RESULT_OK && data != null) {
+                data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            } else null
+            val spoken = matches?.firstOrNull()?.trim().orEmpty()
             val res = pendingVoiceResult
             pendingVoiceResult = null
-            if (resultCode == Activity.RESULT_OK && data != null) {
-                val matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                res?.success(matches?.firstOrNull() ?: "")
-            } else {
-                res?.success(null)
+            if (res != null) {
+                res.success(spoken.ifBlank { null })
+            } else if (overlayVoicePending) {
+                overlayVoicePending = false
+                if (spoken.isNotBlank()) {
+                    nativeChannel?.invokeMethod("voiceTranscript", spoken)
+                }
             }
             return
         }
@@ -772,6 +952,30 @@ class MainActivity : FlutterActivity() {
                 }
             }.start()
         }
+    }
+
+    private class AssistantDrawingView(context: Context) : View(context) {
+        private val paths = mutableListOf<Path>()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 7f
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        private var active: Path? = null
+        init { setBackgroundColor(Color.WHITE) }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            paths.forEach { canvas.drawPath(it, paint) }
+            active?.let { canvas.drawPath(it, paint) }
+        }
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { active = Path().apply { moveTo(event.x, event.y) }; invalidate(); return true }
+                android.view.MotionEvent.ACTION_MOVE -> { active?.lineTo(event.x, event.y); invalidate(); return true }
+                android.view.MotionEvent.ACTION_UP -> { active?.let { paths.add(it) }; active = null; invalidate(); return true }
+            }
+            return true
+        }
+        fun clearDrawing() { paths.clear(); active = null; invalidate() }
     }
 
     private fun getFileName(uri: Uri): String? {
@@ -855,6 +1059,12 @@ class MainActivity : FlutterActivity() {
             } else {
                 res.error("PERMISSION_DENIED", "يرجى السماح بالوصول للفيديوهات", null)
             }
+            return
+        }
+        if (requestCode == robotMicPermReq) {
+            val res = pendingRobotMicPermissionResult
+            pendingRobotMicPermissionResult = null
+            res?.success(grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
             return
         }
         if (requestCode == audioPermReq) {
