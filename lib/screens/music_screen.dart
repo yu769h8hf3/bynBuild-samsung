@@ -1271,9 +1271,9 @@ class _MusicScreenState extends State<MusicScreen>
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _stylePillBtn(0, s.style1),
+              _stylePill(s.style1, 0),
               const SizedBox(width: 8),
-              _stylePillBtn(1, s.style2),
+              _stylePill(s.style2, 1),
             ],
           ),
           centerTitle: true,
@@ -1290,9 +1290,9 @@ class _MusicScreenState extends State<MusicScreen>
           onHorizontalDragEnd: (details) {
             final vx = details.primaryVelocity ?? 0;
             if (vx < -280) {
-              _skipTrack(1);
+              _playNext();
             } else if (vx > 280) {
-              _skipTrack(-1);
+              _playPrev();
             }
           },
           child: ListView(
@@ -1522,10 +1522,10 @@ class _MusicScreenState extends State<MusicScreen>
                             ),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(17),
-                              child: _albumArtPath != null &&
-                                      File(_albumArtPath!).existsSync()
+                              child: _coverArtPath != null &&
+                                      File(_coverArtPath!).existsSync()
                                   ? Image.file(
-                                      File(_albumArtPath!),
+                                      File(_coverArtPath!),
                                       fit: BoxFit.cover,
                                     )
                                   : const Icon(
@@ -1996,10 +1996,10 @@ class _MusicScreenState extends State<MusicScreen>
                                 ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
-                                  child: _albumArtPath != null &&
-                                          File(_albumArtPath!).existsSync()
+                                  child: _coverArtPath != null &&
+                                          File(_coverArtPath!).existsSync()
                                       ? Image.file(
-                                          File(_albumArtPath!),
+                                          File(_coverArtPath!),
                                           fit: BoxFit.cover,
                                         )
                                       : const Icon(Icons.music_note_rounded,
@@ -2053,7 +2053,7 @@ class _MusicScreenState extends State<MusicScreen>
                                 ),
                               ),
                               IconButton(
-                                onPressed: () => _skipTrack(1),
+                                onPressed: () => _playNext(),
                                 icon: const Icon(Icons.skip_next_rounded,
                                     color: Colors.white),
                               ),
