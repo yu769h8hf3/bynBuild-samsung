@@ -665,7 +665,8 @@ class RobotOverlayService : Service() {
             val assetName = when (shape) {
                 "anime_boy" -> "characters/anime_boy.gif"
                 "anime_girl" -> "characters/anime_girl.gif"
-                else -> null
+                "anime_couple" -> "characters/anime_couple.gif"
+                else -> "characters/anime_couple.gif"
             }
             characterMovie = try {
                 if (assetName == null) null else context.assets.open(assetName).use {

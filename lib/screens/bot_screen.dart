@@ -47,15 +47,11 @@ class _BotScreenState extends State<BotScreen> {
   int _tick = 0;
   Timer? _animTimer;
 
+  // الشخصيات التي اختارها المستخدم فقط؛ أزلنا أشكال الروبوت القديمة من القائمة.
   static const _shapes = <Map<String, String>>[
-    {'key': 'robot', 'label': 'روبوت ببجي'},
-    {'key': 'anime_chibi', 'label': 'أنمي كيوت'},
-    {'key': 'anime_boy', 'label': 'شخصية الولد'},
-    {'key': 'anime_girl', 'label': 'شخصية البنت'},
-    {'key': 'mecha', 'label': 'آلي مدرّع'},
-    {'key': 'cat_bot', 'label': 'قطة روبوت'},
-    {'key': 'ghost', 'label': 'شبح لطيف'},
-    {'key': 'orb', 'label': 'كرة طاقة'},
+    {'key': 'anime_couple', 'label': 'الشخصيتان معًا'},
+    {'key': 'anime_boy', 'label': 'الولد'},
+    {'key': 'anime_girl', 'label': 'البنت'},
   ];
 
   static const _bodyColors = <int>[
@@ -331,18 +327,15 @@ class _BotScreenState extends State<BotScreen> {
     } else if (q.contains('تاريخ') || q.contains('النهارده') || q.contains('يوم')) {
       final now = DateTime.now();
       reply = 'النهارده ${now.day}/${now.month}/${now.year} 📅';
-    } else if (q.contains('انمي') || q.contains('أنمي')) {
-      _updateCfg(_cfg.copyWith(shape: 'anime_chibi'));
-      reply = 'غيّرت شكلي لـ «أنمي كيوت»! إيه رأيك في اللوك الجديد؟ 🌸';
-    } else if (q.contains('قطة') || q.contains('قطه')) {
-      _updateCfg(_cfg.copyWith(shape: 'cat_bot'));
-      reply = 'مياو! بقيت قطة روبوت 🐱🤖';
-    } else if (q.contains('ببجي') || q.contains('روبوت') || q.contains('الي') || q.contains('آلي')) {
-      _updateCfg(_cfg.copyWith(shape: 'robot'));
-      reply = 'رجعت لوضع روبوت ببجي جاهز للمهمة 🤖⚡';
-    } else if (q.contains('شبح')) {
-      _updateCfg(_cfg.copyWith(shape: 'ghost'));
-      reply = 'بوو! بقيت شبح لطيف على الشاشة 👻';
+    } else if (q.contains('الولد') || q.contains('شخصية الولد')) {
+      _updateCfg(_cfg.copyWith(shape: 'anime_boy'));
+      reply = 'ظهرت شخصية الولد بالملابس السوداء والزرقاء.';
+    } else if (q.contains('البنت') || q.contains('شخصية البنت')) {
+      _updateCfg(_cfg.copyWith(shape: 'anime_girl'));
+      reply = 'ظهرت شخصية البنت بالحجاب البيج والملابس الفوشيا.';
+    } else if (q.contains('انمي') || q.contains('أنمي') || q.contains('الشخصيتين') || q.contains('الولد والبنت')) {
+      _updateCfg(_cfg.copyWith(shape: 'anime_couple'));
+      reply = 'ظهرت الشخصيتان معًا.';
     } else if (q.contains('نكتة') || q.contains('نكته') || q.contains('ضحك')) {
       const jokes = [
         'مرة موبايل راح للدكتور، قاله: عندي شاشة مكسورة! قاله الدكتور: متخافش، دي مجرد «حالة» 😄',
@@ -418,11 +411,13 @@ class _BotScreenState extends State<BotScreen> {
                   SizedBox(
                     width: 82,
                     height: 82,
-                    child: (_cfg.shape == 'anime_boy' || _cfg.shape == 'anime_girl')
+                    child: (_cfg.shape == 'anime_boy' || _cfg.shape == 'anime_girl' || _cfg.shape == 'anime_couple')
                         ? Image.asset(
                             _cfg.shape == 'anime_boy'
                                 ? 'assets/characters/anime_boy.gif'
-                                : 'assets/characters/anime_girl.gif',
+                                : _cfg.shape == 'anime_girl'
+                                    ? 'assets/characters/anime_girl.gif'
+                                    : 'assets/characters/anime_couple.gif',
                             fit: BoxFit.contain,
                             gaplessPlayback: true,
                           )

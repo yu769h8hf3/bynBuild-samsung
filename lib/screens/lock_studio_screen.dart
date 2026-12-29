@@ -276,6 +276,27 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
               child: Column(
                 children: [
                   const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_rounded, size: 15, color: cs.primary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'الخلفية الحيّة وشاشة القفل متاحتان من هنا',
+                            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                          ),
+                        ),
+                        if (_overlayRunning)
+                          const Chip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: Icon(Icons.lock_clock_rounded, size: 14),
+                            label: Text('القفل يعمل', style: TextStyle(fontSize: 10)),
+                          ),
+                      ],
+                    ),
+                  ),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -312,8 +333,8 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                             ),
                             label: Text(
                               _overlayRunning
-                                  ? 'إيقاف شاشة القفل الكاملة'
-                                  : 'تفعيل قفل كامل',
+                                  ? 'إيقاف شاشة القفل'
+                                  : 'تشغيل شاشة القفل',
                             ),
                           ),
                         ),
@@ -323,7 +344,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                           child: OutlinedButton.icon(
                             onPressed: _busy ? null : _applyLiveWallpaper,
                             icon: const Icon(Icons.wallpaper_rounded, size: 16),
-                            label: const Text('خلفية حيّة'),
+                            label: const Text('تعيين خلفية حيّة'),
                           ),
                         ),
                       ],

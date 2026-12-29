@@ -483,14 +483,14 @@ class SongItem {
 
 class RobotConfig {
   final String name;
-  final String shape; // robot, anime_chibi, mecha, cat_bot, ghost, orb
+  final String shape; // anime_couple, anime_boy, anime_girl
   final int colorValue;
   final int bubbleBgValue;
   final bool roaming;
 
   const RobotConfig({
     this.name = 'روبو',
-    this.shape = 'robot',
+    this.shape = 'anime_couple',
     this.colorValue = 0xFF7C4DFF,
     this.bubbleBgValue = 0xDD141422,
     this.roaming = true,
@@ -520,10 +520,17 @@ class RobotConfig {
         'roaming': roaming,
       };
 
+  static String _migrateRobotShape(String? value) {
+    // Previous versions stored several built-in robot drawings.
+    // Keep saved preferences usable but switch removed legacy shapes to the new couple artwork.
+    const available = {'anime_couple', 'anime_boy', 'anime_girl'};
+    return available.contains(value) ? value! : 'anime_couple';
+  }
+
   factory RobotConfig.fromJson(Map<String, dynamic> json) {
     return RobotConfig(
       name: json['name'] as String? ?? 'روبو',
-      shape: json['shape'] as String? ?? 'robot',
+      shape: _migrateRobotShape(json['shape'] as String?),
       colorValue: (json['colorValue'] as num?)?.toInt() ?? 0xFF7C4DFF,
       bubbleBgValue: (json['bubbleBgValue'] as num?)?.toInt() ?? 0xDD141422,
       roaming: json['roaming'] as bool? ?? true,

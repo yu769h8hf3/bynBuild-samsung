@@ -15,6 +15,7 @@ import 'translator_screen.dart';
 import 'settings_screen.dart';
 import 'wallpapers_screen.dart';
 import 'widgets_screen.dart';
+import 'dashboard_screen.dart';
 
 class HomeShell extends StatefulWidget {
   final StorageService storage;
@@ -56,7 +57,7 @@ class _HomeShellState extends State<HomeShell> {
       setState(() {
         _pendingBotVoiceText = text;
         _botVoiceSequence++;
-        _index = 4;
+        _index = 5;
       });
     });
     _loadAll();
@@ -181,21 +182,28 @@ class _HomeShellState extends State<HomeShell> {
   void _useInLockStudio(WallpaperItem item) {
     final next = _lockConfig.copyWith(selectedWallpaperId: item.id);
     _saveLockConfig(next);
-    setState(() => _index = 1);
+    setState(() => _index = 2);
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+
+    const navTargets = [5, 4, 3, 2, 1];
+    final selectedNav = _index == 0 ? 3 : navTargets.indexOf(_index).clamp(0, 4).toInt();
 
     return Scaffold(
       body: IndexedStack(
         index: _index,
         children: [
+          DashboardScreen(
+            onNavigate: (i) => setState(() => _index = i),
+            onOpenSettings: () => setState(() => _index = 6),
+            onActivateLock: () => setState(() => _index = 2),
+            onLiveWallpaper: () => setState(() => _index = 1),
+          ),
           WallpapersScreen(
             customWallpapers: _customWallpapers,
             onAddFromGallery: _addFromGallery,
@@ -208,10 +216,7 @@ class _HomeShellState extends State<HomeShell> {
             onSaveConfig: _saveLockConfig,
             onAddFromGallery: _addFromGallery,
           ),
-          MusicScreen(
-            songs: _songs,
-            onSongsChanged: _saveSongs,
-          ),
+          MusicScreen(songs: _songs, onSongsChanged: _saveSongs),
           WidgetsScreen(
             config: _widgetConfig,
             memoriesConfig: _memoriesConfig,
@@ -222,7 +227,10 @@ class _HomeShellState extends State<HomeShell> {
           BotScreen(
             config: _robotConfig,
             onSaveConfig: _saveRobotConfig,
-            onNavigateTab: (i) => setState(() => _index = i),
+            onNavigateTab: (oldIndex) {
+              const oldToNew = {0: 1, 1: 2, 2: 3, 3: 4, 5: 6};
+              setState(() => _index = oldToNew[oldIndex] ?? 0);
+            },
             initialVoiceText: _pendingBotVoiceText,
             voiceSequence: _botVoiceSequence,
           ),
@@ -241,53 +249,19 @@ class _HomeShellState extends State<HomeShell> {
           filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
           child: NavigationBar(
             height: 76,
-            backgroundColor: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xCC171923)
-                : const Color(0xCCFFFFFF),
+            backgroundColor: const Color(0xDD171323),
             surfaceTintColor: Colors.transparent,
-            indicatorColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+            indicatorColor: const Color(0xFFB94DFF).withValues(alpha: .20),
             labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-            selectedIndex: _index,
-            onDestinationSelected: (i) {
-              setState(() => _index = i);
-            },
+            selectedIndex: selectedNav,
+            onDestinationSelected: (i) => setState(() => _index = navTargets[i]),
             destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.wallpaper_outlined),
-            selectedIcon: Icon(Icons.wallpaper_rounded),
-            label: 'الخلفيات',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.lock_clock_outlined),
-            selectedIcon: Icon(Icons.lock_clock_rounded),
-            label: 'القفل',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.music_note_outlined),
-            selectedIcon: Icon(Icons.music_note_rounded),
-            label: 'الأغاني',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.widgets_outlined),
-            selectedIcon: Icon(Icons.widgets_rounded),
-            label: 'ويدجت',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.smart_toy_outlined),
-            selectedIcon: Icon(Icons.smart_toy_rounded),
-            label: 'البوت',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'الإعدادات',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.translate_outlined),
-            selectedIcon: Icon(Icons.translate_rounded),
-            label: 'الترجمة',
-          ),
-        ],
+              NavigationDestination(icon: Icon(Icons.smart_toy_outlined), selectedIcon: Icon(Icons.smart_toy_rounded), label: 'البوت'),
+              NavigationDestination(icon: Icon(Icons.widgets_outlined), selectedIcon: Icon(Icons.widgets_rounded), label: 'الويدجت'),
+              NavigationDestination(icon: Icon(Icons.music_note_outlined), selectedIcon: Icon(Icons.music_note_rounded), label: 'الأغاني'),
+              NavigationDestination(icon: Icon(Icons.lock_outline_rounded), selectedIcon: Icon(Icons.lock_rounded), label: 'القفل'),
+              NavigationDestination(icon: Icon(Icons.photo_library_outlined), selectedIcon: Icon(Icons.photo_library_rounded), label: 'الخلفيات'),
+            ],
           ),
         ),
       ),
