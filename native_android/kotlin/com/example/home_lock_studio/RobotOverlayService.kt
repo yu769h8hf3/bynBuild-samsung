@@ -65,7 +65,7 @@ class RobotOverlayService : Service() {
     private var directTtsReady = false
     private var isListening = false
 
-    private var shape: String = "robot"
+    private var shape: String = "anime_couple"
     private var bodyColor: Int = Color.parseColor("#7C4DFF")
     private var bubbleBgColor: Int = Color.parseColor("#DD141422")
     private var botName: String = "روبو"
@@ -665,7 +665,8 @@ class RobotOverlayService : Service() {
             val assetName = when (shape) {
                 "anime_boy" -> "characters/anime_boy.gif"
                 "anime_girl" -> "characters/anime_girl.gif"
-                "anime_couple" -> "characters/anime_couple.gif"
+                "anime_girl_hands" -> "characters/anime_girl_hands.gif"
+                "anime_girl_standing" -> "characters/anime_girl_standing.gif"
                 else -> "characters/anime_couple.gif"
             }
             characterMovie = try {

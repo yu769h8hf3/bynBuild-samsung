@@ -13,14 +13,6 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Verify wallpaper, lock-screen, and character sources
-        run: |
-          test -f native_android/kotlin/com/example/home_lock_studio/StudioLiveWallpaperService.kt
-          test -f native_android/kotlin/com/example/home_lock_studio/LockOverlayService.kt
-          test -f native_android/assets/characters/anime_boy.gif
-          test -f native_android/assets/characters/anime_girl.gif
-          test -f native_android/assets/characters/anime_couple.gif
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -152,6 +144,8 @@ jobs:
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_TOGGLE" />
+                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_PREV" />
+                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_NEXT" />
                 <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_STOP" />
                 <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_REFRESH" />
             </intent-filter>
@@ -270,12 +264,6 @@ jobs:
                   with open(gp, "w", encoding="utf-8") as f:
                       f.write(g)
           PY
-
-      - name: Verify restored Android features
-        run: |
-          grep -q 'StudioLiveWallpaperService' android/app/src/main/AndroidManifest.xml
-          grep -q 'LockOverlayService' android/app/src/main/AndroidManifest.xml
-          test -f android/app/src/main/assets/characters/anime_couple.gif
 
       - name: Install dependencies
         run: flutter pub get

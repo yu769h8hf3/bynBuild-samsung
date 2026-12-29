@@ -31,6 +31,7 @@ class _MusicScreenState extends State<MusicScreen> {
   String _repeatMode = 'off'; // off, one, all
   int _lyricOffsetMs = 0;
   int _lastCompletedSeq = 0;
+  int _lastWidgetNavSeq = 0;
   int _positionMs = 0;
   int _durationMs = 0;
   String _currentTitle = '';
@@ -61,6 +62,8 @@ class _MusicScreenState extends State<MusicScreen> {
     final s = await NativeBridge.getMusicState();
     if (!mounted) return;
     final completedSeq = (s['completedSeq'] as num?)?.toInt() ?? 0;
+    final widgetNavSeq = (s['widgetNavSeq'] as num?)?.toInt() ?? 0;
+    final widgetNavDir = (s['widgetNavDir'] as num?)?.toInt() ?? 0;
     setState(() {
       _isPlaying = s['isPlaying'] as bool? ?? false;
       _floatingEnabled = s['floatingEnabled'] as bool? ?? false;
@@ -72,6 +75,17 @@ class _MusicScreenState extends State<MusicScreen> {
       _currentTitle = s['title'] as String? ?? '';
       _currentLyric = s['currentLyric'] as String? ?? '';
     });
+
+    if (widgetNavSeq > _lastWidgetNavSeq) {
+      _lastWidgetNavSeq = widgetNavSeq;
+      if (widget.songs.isNotEmpty) {
+        if (widgetNavDir < 0) {
+          _playPrev();
+        } else if (widgetNavDir > 0) {
+          _playNext();
+        }
+      }
+    }
 
     if (completedSeq > _lastCompletedSeq) {
       _lastCompletedSeq = completedSeq;

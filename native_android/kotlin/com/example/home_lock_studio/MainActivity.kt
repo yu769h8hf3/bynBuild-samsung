@@ -133,7 +133,8 @@ class MainActivity : FlutterActivity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 4) }
         val input = EditText(this).apply { hint = "اكتب مهمة جديدة" }
         list.addView(input)
-        val taskText = if (tasks.isEmpty()) "لا توجد مهام محفوظة حالياً" else tasks.joinToString("\n") { "• $it" }
+        val taskText = if (tasks.isEmpty()) "لا توجد مهام محفوظة حالياً" else tasks.joinToString("
+") { "• $it" }
         val current = android.widget.TextView(this).apply { text = taskText; textSize = 15f; setPadding(0, 12, 0, 12) }
         list.addView(current)
         AlertDialog.Builder(this)
@@ -417,6 +418,8 @@ class MainActivity : FlutterActivity() {
                                 "floatingTransparent" to MusicLyricsService.floatingTransparent,
                                 "repeatMode" to MusicLyricsService.repeatMode,
                                 "completedSeq" to MusicLyricsService.completedSeq,
+                                "widgetNavSeq" to getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE).getInt("widgetNavSeq", 0),
+                                "widgetNavDir" to getSharedPreferences("studio_music_prefs", Context.MODE_PRIVATE).getInt("widgetNavDir", 0),
                                 "floatingEnabled" to MusicLyricsService.floatingEnabled
                             )
                         )

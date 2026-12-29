@@ -43,6 +43,7 @@ class MusicLyricsService : Service() {
         @Volatile var positionMs: Int = 0
         @Volatile var durationMs: Int = 0
         @Volatile var currentTitle: String = ""
+        @Volatile var currentPath: String = ""
         @Volatile var currentLyric: String = ""
         @Volatile var floatingEnabled: Boolean = false
         @Volatile var floatingTransparent: Boolean = true
@@ -161,6 +162,7 @@ class MusicLyricsService : Service() {
         } catch (_: Exception) {
         }
         currentTitle = title
+        currentPath = path
         parseLyrics(rawLyrics)
         currentLyric = lyricsLines.firstOrNull()?.text ?: ""
 
@@ -293,6 +295,7 @@ class MusicLyricsService : Service() {
             .putBoolean("isPlaying", isPlaying)
             .putBoolean("floatingEnabled", floatingEnabled)
             .putString("currentTitle", currentTitle)
+            .putString("currentPath", currentPath)
             .putString("currentLyric", currentLyric)
             .apply()
         try {

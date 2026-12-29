@@ -47,12 +47,28 @@ class _BotScreenState extends State<BotScreen> {
   int _tick = 0;
   Timer? _animTimer;
 
-  // الشخصيات التي اختارها المستخدم فقط؛ أزلنا أشكال الروبوت القديمة من القائمة.
   static const _shapes = <Map<String, String>>[
-    {'key': 'anime_couple', 'label': 'الشخصيتان معًا'},
-    {'key': 'anime_boy', 'label': 'الولد'},
-    {'key': 'anime_girl', 'label': 'البنت'},
+    {'key': 'anime_couple', 'label': 'الولد والبنت'},
+    {'key': 'anime_boy', 'label': 'شخصية الولد'},
+    {'key': 'anime_girl', 'label': 'البنت (1)'},
+    {'key': 'anime_girl_hands', 'label': 'البنت (2)'},
+    {'key': 'anime_girl_standing', 'label': 'البنت (3)'},
   ];
+
+  String _characterAsset(String shape) {
+    switch (shape) {
+      case 'anime_boy':
+        return 'assets/characters/anime_boy.gif';
+      case 'anime_girl':
+        return 'assets/characters/anime_girl.gif';
+      case 'anime_girl_hands':
+        return 'assets/characters/anime_girl_hands.gif';
+      case 'anime_girl_standing':
+        return 'assets/characters/anime_girl_standing.gif';
+      default:
+        return 'assets/characters/anime_couple.gif';
+    }
+  }
 
   static const _bodyColors = <int>[
     0xFF7C4DFF,
@@ -89,7 +105,9 @@ class _BotScreenState extends State<BotScreen> {
   @override
   void initState() {
     super.initState();
-    _cfg = widget.config;
+    const validShapes = {'anime_couple', 'anime_boy', 'anime_girl', 'anime_girl_hands', 'anime_girl_standing'};
+    final safeShape = validShapes.contains(widget.config.shape) ? widget.config.shape : 'anime_couple';
+    _cfg = widget.config.copyWith(shape: safeShape);
     _messages.add(_ChatMsg(
       'أهلاً بيك! أنا ${_cfg.name}، روبوتك المحلي بدون نت وبدون أي خدمات خارجية ✨\n'
       'قولي أي حاجة أو اضغط 🎤 واتكلم معايا: افتح الخلفيات، شغّل أغنية، اطلع على الشاشة، البطارية كام...',
@@ -327,15 +345,18 @@ class _BotScreenState extends State<BotScreen> {
     } else if (q.contains('تاريخ') || q.contains('النهارده') || q.contains('يوم')) {
       final now = DateTime.now();
       reply = 'النهارده ${now.day}/${now.month}/${now.year} 📅';
-    } else if (q.contains('الولد') || q.contains('شخصية الولد')) {
-      _updateCfg(_cfg.copyWith(shape: 'anime_boy'));
-      reply = 'ظهرت شخصية الولد بالملابس السوداء والزرقاء.';
-    } else if (q.contains('البنت') || q.contains('شخصية البنت')) {
-      _updateCfg(_cfg.copyWith(shape: 'anime_girl'));
-      reply = 'ظهرت شخصية البنت بالحجاب البيج والملابس الفوشيا.';
-    } else if (q.contains('انمي') || q.contains('أنمي') || q.contains('الشخصيتين') || q.contains('الولد والبنت')) {
-      _updateCfg(_cfg.copyWith(shape: 'anime_couple'));
-      reply = 'ظهرت الشخصيتان معًا.';
+    } else if (q.contains('انمي') || q.contains('أنمي')) {
+      _updateCfg(_cfg.copyWith(shape: 'anime_chibi'));
+      reply = 'غيّرت شكلي لـ «أنمي كيوت»! إيه رأيك في اللوك الجديد؟ 🌸';
+    } else if (q.contains('قطة') || q.contains('قطه')) {
+      _updateCfg(_cfg.copyWith(shape: 'cat_bot'));
+      reply = 'مياو! بقيت قطة روبوت 🐱🤖';
+    } else if (q.contains('ببجي') || q.contains('روبوت') || q.contains('الي') || q.contains('آلي')) {
+      _updateCfg(_cfg.copyWith(shape: 'robot'));
+      reply = 'رجعت لوضع روبوت ببجي جاهز للمهمة 🤖⚡';
+    } else if (q.contains('شبح')) {
+      _updateCfg(_cfg.copyWith(shape: 'ghost'));
+      reply = 'بوو! بقيت شبح لطيف على الشاشة 👻';
     } else if (q.contains('نكتة') || q.contains('نكته') || q.contains('ضحك')) {
       const jokes = [
         'مرة موبايل راح للدكتور، قاله: عندي شاشة مكسورة! قاله الدكتور: متخافش، دي مجرد «حالة» 😄',
@@ -409,25 +430,13 @@ class _BotScreenState extends State<BotScreen> {
               child: Row(
                 children: [
                   SizedBox(
-                    width: 82,
-                    height: 82,
-                    child: (_cfg.shape == 'anime_boy' || _cfg.shape == 'anime_girl' || _cfg.shape == 'anime_couple')
-                        ? Image.asset(
-                            _cfg.shape == 'anime_boy'
-                                ? 'assets/characters/anime_boy.gif'
-                                : _cfg.shape == 'anime_girl'
-                                    ? 'assets/characters/anime_girl.gif'
-                                    : 'assets/characters/anime_couple.gif',
-                            fit: BoxFit.contain,
-                            gaplessPlayback: true,
-                          )
-                        : CustomPaint(
-                            painter: _MiniPetPainter(
-                              shape: _cfg.shape,
-                              color: Color(_cfg.colorValue),
-                              tick: _tick,
-                            ),
-                          ),
+                    width: 86,
+                    height: 86,
+                    child: Image.asset(
+                      _characterAsset(_cfg.shape),
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -675,98 +684,3 @@ class _BotScreenState extends State<BotScreen> {
   }
 }
 
-class _MiniPetPainter extends CustomPainter {
-  final String shape;
-  final Color color;
-  final int tick;
-
-  _MiniPetPainter({
-    required this.shape,
-    required this.color,
-    required this.tick,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final bob = sin(tick * 0.25) * 3;
-    final blink = (tick % 45) >= 42;
-    final paint = Paint()..isAntiAlias = true;
-
-    canvas.save();
-    canvas.translate(0, bob);
-
-    switch (shape) {
-      case 'anime_chibi':
-        paint.color = color;
-        canvas.drawCircle(Offset(cx, cy - 8), 24, paint);
-        paint.color = const Color(0xFFFFE4D6);
-        canvas.drawCircle(Offset(cx, cy - 5), 18, paint);
-        paint.color = color;
-        canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy - 10), radius: 22), pi, pi, true, paint);
-        paint.color = color;
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy + 20), width: 28, height: 22), const Radius.circular(10)), paint);
-        _eyes(canvas, cx, cy - 4, 8, 4, const Color(0xFF231942), blink);
-        break;
-      case 'cat_bot':
-        paint.color = color;
-        canvas.drawPath(Path()..moveTo(cx - 20, cy - 12)..lineTo(cx - 16, cy - 32)..lineTo(cx - 4, cy - 18)..close(), paint);
-        canvas.drawPath(Path()..moveTo(cx + 20, cy - 12)..lineTo(cx + 16, cy - 32)..lineTo(cx + 4, cy - 18)..close(), paint);
-        canvas.drawCircle(Offset(cx, cy - 6), 20, paint);
-        paint.color = const Color(0xFF0F172A);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - 5), width: 26, height: 14), const Radius.circular(7)), paint);
-        _eyes(canvas, cx, cy - 5, 6, 3, const Color(0xFF34D399), blink);
-        break;
-      case 'ghost':
-        paint.color = color;
-        canvas.drawCircle(Offset(cx, cy - 6), 22, paint);
-        canvas.drawRect(Rect.fromLTWH(cx - 22, cy - 6, 44, 24), paint);
-        _eyes(canvas, cx, cy - 6, 8, 4, Colors.white, blink);
-        break;
-      case 'orb':
-        paint.color = color.withOpacity(0.35);
-        canvas.drawCircle(Offset(cx, cy), 30, paint);
-        paint.color = color;
-        canvas.drawCircle(Offset(cx, cy), 22, paint);
-        paint.color = const Color(0xFF090B14);
-        canvas.drawCircle(Offset(cx, cy), 14, paint);
-        _eyes(canvas, cx, cy, 5, 3, const Color(0xFF00E5FF), blink);
-        break;
-      case 'mecha':
-        paint.color = color;
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy + 8), width: 52, height: 32), const Radius.circular(8)), paint);
-        paint.color = const Color(0xFF111827);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - 16), width: 34, height: 22), const Radius.circular(6)), paint);
-        paint.color = blink ? color : const Color(0xFFFACC15);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - 16), width: 24, height: 6), const Radius.circular(3)), paint);
-        break;
-      default:
-        paint.color = color;
-        canvas.drawLine(Offset(cx, cy - 26), Offset(cx, cy - 36), paint..strokeWidth = 3);
-        canvas.drawCircle(Offset(cx, cy - 37), 4, paint..color = const Color(0xFF00E5FF));
-        paint.color = color;
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy + 12), width: 38, height: 26), const Radius.circular(9)), paint);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - 14), width: 42, height: 26), const Radius.circular(11)), paint);
-        paint.color = const Color(0xFF0B1020);
-        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - 14), width: 32, height: 15), const Radius.circular(7)), paint);
-        _eyes(canvas, cx, cy - 14, 7, 3.5, const Color(0xFF00E5FF), blink);
-    }
-
-    canvas.restore();
-  }
-
-  void _eyes(Canvas canvas, double cx, double y, double gap, double r, Color c, bool blink) {
-    final p = Paint()..color = c..strokeWidth = 2.5;
-    if (blink) {
-      canvas.drawLine(Offset(cx - gap - r, y), Offset(cx - gap + r, y), p);
-      canvas.drawLine(Offset(cx + gap - r, y), Offset(cx + gap + r, y), p);
-    } else {
-      canvas.drawCircle(Offset(cx - gap, y), r, p);
-      canvas.drawCircle(Offset(cx + gap, y), r, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MiniPetPainter oldDelegate) => true;
-}

@@ -29,7 +29,6 @@ flutter:
   assets:
     - assets/characters/anime_boy.gif
     - assets/characters/anime_girl.gif
-    - assets/characters/anime_couple.gif
     - assets/app/app_icon.png
 
 flutter_launcher_icons:
