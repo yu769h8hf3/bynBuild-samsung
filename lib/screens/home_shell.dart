@@ -16,7 +16,6 @@ import 'settings_screen.dart';
 import 'translator_screen.dart';
 import 'videos_screen.dart';
 import 'wallpapers_screen.dart';
-import 'widgets_screen.dart';
 
 class HomeShell extends StatefulWidget {
   final StorageService storage;
@@ -37,15 +36,13 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final ImagePicker _picker = ImagePicker();
   final PageController _pageController = PageController();
-  static const List<int> _navOrder = [0, 1, 2, 7, 3, 4, 6, 5];
+  static const List<int> _navOrder = [0, 1, 2, 7, 4, 6, 5];
   int _index = 0;
   bool _loading = true;
 
   List<WallpaperItem> _customWallpapers = [];
   List<SongItem> _songs = [];
   LockScreenConfig _lockConfig = const LockScreenConfig();
-  WidgetConfig _widgetConfig = const WidgetConfig();
-  MemoriesConfig _memoriesConfig = const MemoriesConfig();
   RobotConfig _robotConfig = const RobotConfig();
   String? _pendingBotVoiceText;
   int _botVoiceSequence = 0;
@@ -77,16 +74,12 @@ class _HomeShellState extends State<HomeShell> {
       final customs = await widget.storage.loadCustomWallpapers();
       final songs = await widget.storage.loadSongs();
       final lockCfg = await widget.storage.loadLockConfig();
-      final widgetCfg = await widget.storage.loadWidgetConfig();
-      final memoriesCfg = await widget.storage.loadMemoriesConfig();
       final robotCfg = await widget.storage.loadRobotConfig();
       if (mounted) {
         setState(() {
           _customWallpapers = customs;
           _songs = songs;
           _lockConfig = lockCfg;
-          _widgetConfig = widgetCfg;
-          _memoriesConfig = memoriesCfg;
           _robotConfig = robotCfg;
           _loading = false;
         });
@@ -160,15 +153,7 @@ class _HomeShellState extends State<HomeShell> {
     await widget.storage.saveLockConfig(cfg);
   }
 
-  Future<void> _saveWidgetConfig(WidgetConfig cfg) async {
-    setState(() => _widgetConfig = cfg);
-    await widget.storage.saveWidgetConfig(cfg);
-  }
 
-  Future<void> _saveMemoriesConfig(MemoriesConfig cfg) async {
-    setState(() => _memoriesConfig = cfg);
-    await widget.storage.saveMemoriesConfig(cfg);
-  }
 
   Future<void> _saveRobotConfig(RobotConfig cfg) async {
     setState(() => _robotConfig = cfg);
@@ -299,15 +284,6 @@ class _HomeShellState extends State<HomeShell> {
               ),
               const _KeepAliveTab(child: VideosScreen()),
               _KeepAliveTab(
-                child: WidgetsScreen(
-                  config: _widgetConfig,
-                  memoriesConfig: _memoriesConfig,
-                  accentColorValue: widget.homeSettings.accentColorValue,
-                  onSaveConfig: _saveWidgetConfig,
-                  onSaveMemoriesConfig: _saveMemoriesConfig,
-                ),
-              ),
-              _KeepAliveTab(
                 child: BotScreen(
                   config: _robotConfig,
                   onSaveConfig: _saveRobotConfig,
@@ -328,55 +304,97 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      bottomNavigationBar: _buildFloatingNavBar(isDark),
+    );
+  }
+
+  Widget _buildFloatingNavBar(bool isDark) {
+    final style = widget.homeSettings.navBarStyle; // 0, 1, 2
+    final isStyle3 = style == 2;
+    final outerBorderGradient = isStyle3
+        ? const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              Color(0xFF22D3EE),
+              Color(0xFF818CF8),
+              Color(0xFFEC4899),
+            ],
+          )
+        : LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: isDark
+                ? style == 0
+                    ? const [Color(0x99A855F7), Color(0x44818CF8), Color(0x9922D3EE)]
+                    : const [Color(0x55FFFFFF), Color(0x33FFFFFF), Color(0x55FFFFFF)]
+                : [
+                    NeonPalette.neonPurple.withValues(alpha: 0.30),
+                    NeonPalette.neonCyan.withValues(alpha: 0.30),
+                  ],
+          );
+
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(34),
+          gradient: outerBorderGradient,
+          boxShadow: [
+            if (isStyle3) ...[
+              BoxShadow(
+                color: const Color(0xFF22D3EE).withValues(alpha: 0.24),
+                blurRadius: 18,
+                offset: const Offset(-8, 2),
+              ),
+              BoxShadow(
+                color: const Color(0xFFEC4899).withValues(alpha: 0.24),
+                blurRadius: 18,
+                offset: const Offset(8, 2),
+              ),
+            ] else ...[
+              BoxShadow(
+                color: NeonPalette.neonPurple.withValues(alpha: isDark ? 0.26 : 0.14),
+                blurRadius: 22,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ],
+        ),
+        padding: EdgeInsets.all(isStyle3 ? 1.6 : 1.15),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(32.5),
           child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: Container(
-              height: 60,
+              height: style == 1 ? 64 : 60,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isDark
                       ? [
-                          const Color(0xD81A162D),
-                          const Color(0xD8121024),
+                          Color(isStyle3 ? 0xEB151226 : 0xD81A162D),
+                          Color(isStyle3 ? 0xEB0E0D1C : 0xD8121024),
                         ]
                       : [
-                          Colors.white.withValues(alpha: 0.90),
+                          Colors.white.withValues(alpha: 0.92),
                           const Color(0xF0F1EEFF),
                         ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(32),
-                border: Border.all(
-                  color: isDark
-                      ? const Color(0x55A855F7)
-                      : NeonPalette.neonPurple.withValues(alpha: 0.25),
-                  width: 1.15,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: NeonPalette.neonPurple.withValues(alpha: isDark ? 0.26 : 0.14),
-                    blurRadius: 22,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(32.5),
               ),
-              // Icon-only 8-icon floating capsule bar matching 1000107467.jpg
+              // 7-icon floating capsule bar (Widgets completely removed)
               child: Row(
                 children: [
-                  Expanded(child: _navIconOnly(0, Icons.image_outlined, Icons.image_rounded)),
-                  Expanded(child: _navIconOnly(1, Icons.lock_outline_rounded, Icons.lock_rounded)),
-                  Expanded(child: _navIconOnly(2, Icons.music_note_outlined, Icons.music_note_rounded)),
-                  Expanded(child: _navIconOnly(7, Icons.video_library_outlined, Icons.video_library_rounded)),
-                  Expanded(child: _navIconOnly(3, Icons.grid_view_outlined, Icons.grid_view_rounded)),
-                  Expanded(child: _navIconOnly(4, Icons.smart_toy_outlined, Icons.smart_toy_rounded)),
-                  Expanded(child: _navIconOnly(6, Icons.translate_outlined, Icons.translate_rounded)),
-                  Expanded(child: _navIconOnly(5, Icons.settings_outlined, Icons.settings_rounded)),
+                  Expanded(child: _navIconItem(0, Icons.image_outlined, Icons.image_rounded, style, isDark)),
+                  Expanded(child: _navIconItem(1, Icons.lock_outline_rounded, Icons.lock_rounded, style, isDark)),
+                  Expanded(child: _navIconItem(2, Icons.music_note_outlined, Icons.music_note_rounded, style, isDark)),
+                  Expanded(child: _navIconItem(7, Icons.video_library_outlined, Icons.video_library_rounded, style, isDark)),
+                  Expanded(child: _navIconItem(4, Icons.smart_toy_outlined, Icons.smart_toy_rounded, style, isDark)),
+                  Expanded(child: _navIconItem(6, Icons.translate_outlined, Icons.translate_rounded, style, isDark)),
+                  Expanded(child: _navIconItem(5, Icons.settings_outlined, Icons.settings_rounded, style, isDark)),
                 ],
               ),
             ),
@@ -386,9 +404,120 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _navIconOnly(int idx, IconData icon, IconData activeIcon) {
+  Widget _navIconItem(int idx, IconData icon, IconData activeIcon, int style, bool isDark) {
     final active = _index == idx;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final idleColor = isDark
+        ? const Color(0xFFBDB7D8).withValues(alpha: 0.78)
+        : const Color(0xFF524B72);
+
+    // STYLE 2 (1000107694.jpg): Elevated glowing cyan-purple circle orb behind active icon
+    if (style == 1) {
+      return InkWell(
+        onTap: () => _goToTab(idx),
+        borderRadius: BorderRadius.circular(28),
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: active ? 46 : 40,
+            height: active ? 46 : 40,
+            decoration: active
+                ? BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF22D3EE), Color(0xFFA855F7)],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      width: 1.4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF22D3EE).withValues(alpha: 0.48),
+                        blurRadius: 14,
+                        offset: const Offset(0, -3),
+                      ),
+                      BoxShadow(
+                        color: const Color(0xFFA855F7).withValues(alpha: 0.55),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  )
+                : null,
+            child: Icon(
+              active ? activeIcon : icon,
+              size: active ? 23 : 21,
+              color: active ? Colors.white : idleColor,
+            ),
+          ),
+        ),
+      );
+    }
+
+    // STYLE 3 (1000107693.jpg): Glowing rounded pill badge + tiny neon dot underneath
+    if (style == 2) {
+      return InkWell(
+        onTap: () => _goToTab(idx),
+        borderRadius: BorderRadius.circular(22),
+        child: SizedBox(
+          height: 54,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: EdgeInsets.symmetric(horizontal: active ? 10 : 6, vertical: active ? 6 : 4),
+                decoration: active
+                    ? BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        gradient: LinearGradient(
+                          colors: [
+                            const Color(0xFF22D3EE).withValues(alpha: 0.28),
+                            const Color(0xFFA855F7).withValues(alpha: 0.34),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: const Color(0xFF67E8F9).withValues(alpha: 0.85),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFA855F7).withValues(alpha: 0.42),
+                            blurRadius: 12,
+                          ),
+                        ],
+                      )
+                    : null,
+                child: Icon(
+                  active ? activeIcon : icon,
+                  size: 21,
+                  color: active ? const Color(0xFFF0ABFC) : idleColor,
+                ),
+              ),
+              const SizedBox(height: 3),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: active ? 5 : 0,
+                height: active ? 5 : 0,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF22D3EE), Color(0xFFA855F7)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(color: Color(0xFF22D3EE), blurRadius: 8),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // STYLE 1 (1000107695.jpg): Sleek neon glass capsule + horizontal glowing underline bar
     return InkWell(
       onTap: () => _goToTab(idx),
       borderRadius: BorderRadius.circular(22),
@@ -403,11 +532,7 @@ class _HomeShellState extends State<HomeShell> {
               child: Icon(
                 active ? activeIcon : icon,
                 size: 22,
-                color: active
-                    ? const Color(0xFFE879F9)
-                    : (isDark
-                        ? const Color(0xFFBDB7D8).withValues(alpha: 0.78)
-                        : const Color(0xFF524B72)),
+                color: active ? const Color(0xFFE879F9) : idleColor,
                 shadows: active
                     ? const [
                         Shadow(color: Color(0xFFA855F7), blurRadius: 14),
@@ -419,15 +544,15 @@ class _HomeShellState extends State<HomeShell> {
             const SizedBox(height: 5),
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
-              width: active ? 22 : 0,
+              width: active ? 24 : 0,
               height: 3,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3),
                 gradient: const LinearGradient(
-                  colors: [NeonPalette.neonCyan, NeonPalette.neonMagenta],
+                  colors: [NeonPalette.neonPurple, NeonPalette.neonCyan],
                 ),
                 boxShadow: active
-                    ? const [BoxShadow(color: Color(0xFFD946EF), blurRadius: 10)]
+                    ? const [BoxShadow(color: Color(0xFF22D3EE), blurRadius: 10)]
                     : null,
               ),
             ),

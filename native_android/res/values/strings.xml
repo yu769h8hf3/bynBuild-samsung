@@ -2,7 +2,4 @@
 <resources>
     <string name="app_name">ستايل هوم</string>
     <string name="live_wallpaper_desc">خلفية ستايل هوم الحيّة بالساعة والشعار</string>
-    <string name="clock_widget_label">ستايل هوم - الساعة</string>
-    <string name="music_widget_label">ستايل هوم - الأغاني (شفاف)</string>
-    <string name="memories_widget_label">ستايل هوم - الذكريات (شفاف)</string>
 </resources>

@@ -124,50 +124,6 @@ jobs:
 
           # 4. Register receivers & services right before </application>
           components = {
-              "StudioWidgetProvider": '''
-            <receiver
-            android:name=".StudioWidgetProvider"
-            android:label="@string/clock_widget_label"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/studio_widget_info" />
-            </receiver>''',
-              "MusicWidgetProvider": '''
-            <receiver
-            android:name=".MusicWidgetProvider"
-            android:label="@string/music_widget_label"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_TOGGLE" />
-                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_PREV" />
-                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_NEXT" />
-                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_STOP" />
-                <action android:name="com.example.home_lock_studio.MUSIC_WIDGET_REFRESH" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/music_widget_info" />
-            </receiver>''',
-              "MemoriesWidgetProvider": '''
-            <receiver
-            android:name=".MemoriesWidgetProvider"
-            android:label="@string/memories_widget_label"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.home_lock_studio.MEMORIES_NEXT" />
-                <action android:name="com.example.home_lock_studio.MEMORIES_PREV" />
-                <action android:name="com.example.home_lock_studio.MEMORIES_REFRESH" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/memories_widget_info" />
-            </receiver>''',
               "StudioLiveWallpaperService": '''
             <service
             android:name=".StudioLiveWallpaperService"

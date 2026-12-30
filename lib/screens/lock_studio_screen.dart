@@ -1,9 +1,10 @@
-import 'dart:ui' as ui;
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
+import '../services/app_strings.dart';
 import '../services/native_bridge.dart';
 import '../services/wallpaper_renderer.dart';
 import '../widgets/lock_preview_card.dart';
@@ -37,6 +38,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
   StateSetter? _activeSheetSetter;
   bool _busy = false;
   bool _overlayRunning = false;
+  bool _liveBgTriggered = false;
 
   static const _clockColors = [
     0xFFFFFFFF,
@@ -165,7 +167,10 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
   }
 
   Future<void> _applyLiveWallpaper() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _liveBgTriggered = true;
+    });
     try {
       final bgPath =
           await WallpaperRenderer.resolveWallpaperToFile(_currentWallpaper);
@@ -192,6 +197,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
       }
     } catch (e) {
       if (mounted) {
+        setState(() => _liveBgTriggered = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('تعذّر تشغيل الخلفية الحيّة: $e')),
         );
@@ -211,75 +217,76 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
         builder: (sCtx, setSheet) {
           _activeSheetSetter = setSheet;
           return DraggableScrollableSheet(
-          initialChildSize: 0.62,
-          minChildSize: 0.35,
-          maxChildSize: 0.9,
-          expand: false,
-          builder: (_, controller) => ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xE61A1432), Color(0xE60F1224)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(28)),
-                  border: Border.all(
-                    color: const Color(0x66A855F7),
-                    width: 1.2,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 10),
-                    Container(
-                      width: 44,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+            initialChildSize: 0.62,
+            minChildSize: 0.35,
+            maxChildSize: 0.9,
+            expand: false,
+            builder: (_, controller) => ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xF01A1432), Color(0xF00F1224)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(28)),
+                    border: Border.all(
+                      color: const Color(0x66A855F7),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 10),
+                      Container(
+                        width: 44,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                          IconButton(
-                            onPressed: () {
-                              widget.onSaveConfig(_cfg);
-                              Navigator.pop(ctx);
-                            },
-                            icon: const Icon(Icons.check_circle_rounded,
-                                color: Color(0xFFC084FC)),
-                          ),
-                        ],
+                            IconButton(
+                              onPressed: () {
+                                widget.onSaveConfig(_cfg);
+                                Navigator.pop(ctx);
+                              },
+                              icon: const Icon(Icons.check_circle_rounded,
+                                  color: Color(0xFF22D3EE)),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const Divider(color: Colors.white12, height: 1),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        controller: controller,
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                        child: _buildControls(),
+                      const Divider(color: Colors.white12, height: 1),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          controller: controller,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                          child: _buildControls(),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
             ),
           );
         },
@@ -294,327 +301,286 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
     final wp = _currentWallpaper;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0816),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Fast lightweight neon atmospheric backdrop (zero GPU lag)
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF140D2A), Color(0xFF0A0818), Color(0xFF0B132B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+      backgroundColor: Colors.transparent,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: NeonPalette.screenBgGradient,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Soft ambient neon halos matching screenshot
+            Positioned(
+              top: 120,
+              left: -80,
+              child: Container(
+                width: 240,
+                height: 240,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF22D3EE).withValues(alpha: 0.14),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(-0.85, 0.35),
-                  radius: 1.0,
-                  colors: [
-                    const Color(0xFF0EA5E9).withValues(alpha: 0.28),
-                    Colors.transparent,
-                  ],
+            Positioned(
+              bottom: 140,
+              right: -70,
+              child: Container(
+                width: 240,
+                height: 240,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFA855F7).withValues(alpha: 0.18),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.9, 0.42),
-                  radius: 1.0,
-                  colors: [
-                    const Color(0xFFD946EF).withValues(alpha: 0.30),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // Main layout matching the neon glassmorphic Lock Studio design
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                // Frosted Glass Top Header Pill
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0x551F1938),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            width: 1,
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  // Top Header: "Lock Studio" + glowing Preview & Save circle buttons
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Lock Studio',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                            ),
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            // Glowing Couple Avatar
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFFC026D3),
-                                    Color(0xFF6366F1)
-                                  ],
-                                ),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFA855F7)
-                                        .withValues(alpha: 0.5),
-                                    blurRadius: 12,
-                                  ),
+                        _neonCircleBtn(
+                          icon: Icons.visibility_outlined,
+                          tip: 'معاينة شاشة القفل الآن',
+                          colors: const [Color(0xFF22D3EE), Color(0xFFA855F7)],
+                          onTap: _busy
+                              ? null
+                              : () => _toggleFullOverlay(preview: true),
+                        ),
+                        const SizedBox(width: 10),
+                        _neonCircleBtn(
+                          icon: Icons.save_outlined,
+                          tip: 'حفظ',
+                          colors: const [Color(0xFF22D3EE), Color(0xFFD946EF)],
+                          onTap: () {
+                            widget.onSaveConfig(_cfg);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('تم حفظ التخصيص')),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Centered Glowing Phone Preview Frame
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 6, 28, 16),
+                      child: Center(
+                        child: AspectRatio(
+                          aspectRatio: 9 / 19,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(34),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0xFF22D3EE),
+                                  Color(0xFF6366F1),
+                                  Color(0xFFA855F7),
+                                  Color(0xFFEC4899),
                                 ],
                               ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  'assets/characters/anime_couple.gif',
-                                  fit: BoxFit.cover,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF22D3EE)
+                                      .withValues(alpha: 0.24),
+                                  blurRadius: 22,
+                                  offset: const Offset(-6, -4),
                                 ),
-                              ),
-                            ),
-                            const Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.lock_rounded,
-                                      color: Color(0xFFD946EF), size: 22),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'استوديو القفل',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.bold,
-                                      shadows: [
-                                        Shadow(
-                                          color: Color(0x88A855F7),
-                                          blurRadius: 10,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Quick Preview & Save circular buttons
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _headerCircleBtn(
-                                  Icons.visibility_rounded,
-                                  'معاينة شاشة القفل الآن',
-                                  _busy
-                                      ? null
-                                      : () =>
-                                          _toggleFullOverlay(preview: true),
-                                ),
-                                const SizedBox(width: 4),
-                                _headerCircleBtn(
-                                  Icons.save_rounded,
-                                  'حفظ',
-                                  () {
-                                    widget.onSaveConfig(_cfg);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                          content: Text('تم حفظ التخصيص')),
-                                    );
-                                  },
+                                BoxShadow(
+                                  color: const Color(0xFFD946EF)
+                                      .withValues(alpha: 0.28),
+                                  blurRadius: 24,
+                                  offset: const Offset(6, 8),
                                 ),
                               ],
                             ),
-                          ],
+                            padding: const EdgeInsets.all(2.4),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A0914),
+                                borderRadius: BorderRadius.circular(31.5),
+                              ),
+                              padding: const EdgeInsets.all(4.5),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(27),
+                                child: RepaintBoundary(
+                                  key: _exportKey,
+                                  child: LockPreviewCard(
+                                    wallpaper: wp,
+                                    config: _cfg,
+                                    now: _now,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
 
-                // Center Glowing Phone Lock-Screen Preview
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 6, 26, 10),
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: 9 / 19,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(32),
-                            border: Border.all(
-                              color: const Color(0xFF9333EA),
-                              width: 2.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF7C3AED)
-                                    .withValues(alpha: 0.45),
-                                blurRadius: 26,
-                                spreadRadius: 1,
-                              ),
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.55),
-                                blurRadius: 22,
-                                offset: const Offset(0, 10),
-                              ),
+                  // Dual Toggle Pill Cards: "Enable Lock" & "Live BG"
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _togglePillCard(
+                            label: 'Enable Lock',
+                            value: _overlayRunning,
+                            activeColors: const [
+                              Color(0xFF06B6D4),
+                              Color(0xFF22D3EE),
                             ],
-                          ),
-                          child: RepaintBoundary(
-                            key: _exportKey,
-                            child: LockPreviewCard(
-                              wallpaper: wp,
-                              config: _cfg,
-                              now: _now,
-                            ),
+                            glowColor: const Color(0xFF22D3EE),
+                            onTap: _busy
+                                ? null
+                                : () => _toggleFullOverlay(preview: false),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _togglePillCard(
+                            label: 'Live BG',
+                            value: _liveBgTriggered,
+                            activeColors: const [
+                              Color(0xFF7C3AED),
+                              Color(0xFFA855F7),
+                            ],
+                            glowColor: const Color(0xFFA855F7),
+                            onTap: _busy ? null : _applyLiveWallpaper,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
 
-                // Vibrant Dual Gradient Pill Action Buttons
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _gradientActionBtn(
-                          label: _overlayRunning
-                              ? 'إيقاف شاشة القفل'
-                              : 'تفعيل شاشة القفل',
-                          icon: _overlayRunning
-                              ? Icons.stop_circle_rounded
-                              : Icons.lock_rounded,
-                          colors: _overlayRunning
-                              ? const [Color(0xFFEF4444), Color(0xFFB91C1C)]
-                              : const [Color(0xFF2563EB), Color(0xFF0284C7)],
-                          glowColor: _overlayRunning
-                              ? const Color(0xFFEF4444)
-                              : const Color(0xFF38BDF8),
-                          onTap: _busy
-                              ? null
-                              : () => _toggleFullOverlay(preview: false),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _gradientActionBtn(
-                          label: 'خلفية حيّة',
-                          icon: Icons.image_outlined,
-                          colors: const [Color(0xFF9333EA), Color(0xFFC026D3)],
-                          glowColor: const Color(0xFFD946EF),
-                          onTap: _busy ? null : _applyLiveWallpaper,
-                        ),
-                      ),
-                    ],
+                  // 4 Bottom Option Tiles: Style / Notifications / Logo / Wallpaper
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 98),
+                    child: Row(
+                      children: [
+                        _optionTile(0, 'Style', Icons.brush_outlined),
+                        const SizedBox(width: 8),
+                        _optionTile(1, 'Notifications',
+                            Icons.notifications_none_rounded),
+                        const SizedBox(width: 8),
+                        _optionTile(2, 'Logo', Icons.verified_outlined),
+                        const SizedBox(width: 8),
+                        _optionTile(3, 'Wallpaper', Icons.image_outlined),
+                      ],
+                    ),
                   ),
-                ),
-
-                // 4 Frosted Glass Quick-Option Cards
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 96),
-                  child: Row(
-                    children: [
-                      _glassTile(0, 'الساعة والمكان', Icons.access_time_filled_rounded),
-                      const SizedBox(width: 8),
-                      _glassTile(1, 'الإشعارات', Icons.notifications_rounded),
-                      const SizedBox(width: 8),
-                      _glassTile(2, 'الشعار', Icons.stars_rounded),
-                      const SizedBox(width: 8),
-                      _glassTile(3, 'الخلفية', Icons.palette_rounded),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _headerCircleBtn(IconData icon, String tip, VoidCallback? onTap) {
-    return Tooltip(
-      message: tip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.12),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.2),
-            ),
-          ),
-          child: Icon(icon, color: Colors.white, size: 18),
+          ],
         ),
       ),
     );
   }
 
-  Widget _gradientActionBtn({
-    required String label,
+  Widget _neonCircleBtn({
     required IconData icon,
+    required String tip,
     required List<Color> colors,
+    required VoidCallback? onTap,
+  }) {
+    return Tooltip(
+      message: tip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: colors[1].withValues(alpha: 0.38),
+                blurRadius: 12,
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(1.5),
+          child: Container(
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color(0xFF1A162D),
+            ),
+            child: Icon(icon, color: Colors.white, size: 19),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _togglePillCard({
+    required String label,
+    required bool value,
+    required List<Color> activeColors,
     required Color glowColor,
     required VoidCallback? onTap,
   }) {
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(28),
       child: Container(
         height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: LinearGradient(
-            colors: colors,
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
+          color: const Color(0xC91A162E),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.28),
-            width: 1,
+            color: value
+                ? glowColor.withValues(alpha: 0.45)
+                : Colors.white.withValues(alpha: 0.14),
+            width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: glowColor.withValues(alpha: 0.36),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 19),
-            const SizedBox(width: 6),
-            Flexible(
+            Expanded(
               child: Text(
                 label,
                 maxLines: 1,
@@ -622,7 +588,34 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13.5,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 44,
+              height: 24,
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(colors: activeColors),
+                boxShadow: [
+                  BoxShadow(
+                    color: glowColor.withValues(alpha: value ? 0.55 : 0.28),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Align(
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  width: 19,
+                  height: 19,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -632,54 +625,73 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
     );
   }
 
-  Widget _glassTile(int idx, String label, IconData icon) {
+  Widget _optionTile(int idx, String label, IconData icon) {
     final active = _tab == idx;
     return Expanded(
-      child: InkWell(
+      child: GestureDetector(
         onTap: () => _openTabSheet(idx, label),
-        borderRadius: BorderRadius.circular(18),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-            child: Container(
-              height: 70,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              decoration: BoxDecoration(
-                color: active
-                    ? const Color(0x664C1D95)
-                    : const Color(0x55221C3A),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: active
-                      ? const Color(0xFFD946EF)
-                      : Colors.white.withValues(alpha: 0.16),
-                  width: active ? 1.4 : 1,
-                ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 22,
-                    color: active ? const Color(0xFFF0ABFC) : Colors.white,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: active
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF22D3EE), Color(0xFFA855F7)],
+                  )
+                : null,
+            border: active
+                ? null
+                : Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    width: 1.0,
                   ),
-                  const SizedBox(height: 5),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF22D3EE).withValues(alpha: 0.26),
+                      blurRadius: 12,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          padding: EdgeInsets.all(active ? 1.6 : 0),
+          child: Container(
+            height: 70,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xE01F1C3A)
+                  : const Color(0xBA1A162D),
+              borderRadius: BorderRadius.circular(active ? 14.4 : 15),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 22,
+                  color: active
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.78),
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: active
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.72),
+                      fontSize: 11.5,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

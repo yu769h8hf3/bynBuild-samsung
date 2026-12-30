@@ -410,7 +410,6 @@ class MusicLyricsService : Service() {
             .putString("currentLyric", currentLyric)
             .apply()
         try {
-            MusicWidgetProvider.updateAll(this)
         } catch (_: Exception) {
         }
     }

@@ -431,12 +431,14 @@ class HomeSettings {
   final int accentColorValue;
   final String gridPreset;
   final String appLocale; // ar, en, ja, zh, ko
+  final int navBarStyle; // 0 = Style 1, 1 = Style 2, 2 = Style 3
 
   const HomeSettings({
     this.themeMode = 'dark',
     this.accentColorValue = 0xFFA855F7,
     this.gridPreset = '4x6',
     this.appLocale = 'ar',
+    this.navBarStyle = 0,
   });
 
   HomeSettings copyWith({
@@ -444,12 +446,14 @@ class HomeSettings {
     int? accentColorValue,
     String? gridPreset,
     String? appLocale,
+    int? navBarStyle,
   }) {
     return HomeSettings(
       themeMode: themeMode ?? this.themeMode,
       accentColorValue: accentColorValue ?? this.accentColorValue,
       gridPreset: gridPreset ?? this.gridPreset,
       appLocale: appLocale ?? this.appLocale,
+      navBarStyle: navBarStyle ?? this.navBarStyle,
     );
   }
 
@@ -458,6 +462,7 @@ class HomeSettings {
         'accentColorValue': accentColorValue,
         'gridPreset': gridPreset,
         'appLocale': appLocale,
+        'navBarStyle': navBarStyle,
       };
 
   factory HomeSettings.fromJson(Map<String, dynamic> json) {
@@ -466,6 +471,7 @@ class HomeSettings {
       accentColorValue: (json['accentColorValue'] as num?)?.toInt() ?? 0xFFA855F7,
       gridPreset: json['gridPreset'] as String? ?? '4x6',
       appLocale: json['appLocale'] as String? ?? 'ar',
+      navBarStyle: (json['navBarStyle'] as num?)?.toInt().clamp(0, 2) ?? 0,
     );
   }
 }

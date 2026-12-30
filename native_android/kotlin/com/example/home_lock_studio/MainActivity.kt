@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.provider.MediaStore
 import android.app.WallpaperManager
-import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -427,79 +426,8 @@ class MainActivity : FlutterActivity() {
                         )
                     }
 
-                    "updateWidget" -> {
-                        try {
-                            val prefs = getSharedPreferences("studio_widget_prefs", Context.MODE_PRIVATE)
-                            val editor = prefs.edit()
-                            editor.putString("title", call.argument<String>("title") ?: "ستايل هوم")
-                            editor.putString("subtitle", call.argument<String>("subtitle") ?: "يومك سعيد")
-                            editor.putString("logo", call.argument<String>("logo") ?: "✦")
-                            editor.putString("style", call.argument<String>("style") ?: "dark")
-                            editor.putString("clockLayout", call.argument<String>("clockLayout") ?: "samsungTransparent")
-                            val bgPath = call.argument<String>("bgImagePath")
-                            if (bgPath.isNullOrBlank()) editor.remove("bgImagePath") else editor.putString("bgImagePath", bgPath)
-                            editor.putFloat("bgDim", call.argument<Number>("bgDim")?.toFloat() ?: 0.30f)
-                            call.argument<String>("musicWidgetStyle")?.let { editor.putString("musicWidgetStyle", it) }
-                            editor.putBoolean("showDate", call.argument<Boolean>("showDate") ?: true)
-                            editor.putBoolean("showBattery", call.argument<Boolean>("showBattery") ?: true)
-                            editor.putString("accentHex", call.argument<String>("accentHex") ?: "#7C4DFF")
-                            editor.apply()
 
-                            val appWidgetManager = AppWidgetManager.getInstance(this)
-                            val ids = appWidgetManager.getAppWidgetIds(
-                                ComponentName(this, StudioWidgetProvider::class.java)
-                            )
-                            val intent = Intent(this, StudioWidgetProvider::class.java).apply {
-                                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-                            }
-                            sendBroadcast(intent)
-                            result.success(ids.size)
-                        } catch (e: Exception) {
-                            result.error("WIDGET_ERROR", e.localizedMessage ?: "تعذّر تحديث الويدجت", null)
-                        }
-                    }
 
-                    "requestPinWidget" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            val appWidgetManager = AppWidgetManager.getInstance(this)
-                            val provider = ComponentName(this, StudioWidgetProvider::class.java)
-                            if (appWidgetManager.isRequestPinAppWidgetSupported) {
-                                val ok = appWidgetManager.requestPinAppWidget(provider, null, null)
-                                result.success(ok)
-                            } else {
-                                result.success(false)
-                            }
-                        } else {
-                            result.success(false)
-                        }
-                    }
-
-                    "updateMusicWidget" -> {
-                        try {
-                            val prefs = getSharedPreferences("studio_widget_prefs", Context.MODE_PRIVATE)
-                            val style = call.argument<String>("style") ?: "transparent"
-                            val bgPath = call.argument<String>("bgImagePath")
-                            val bgDim = call.argument<Number>("bgDim")?.toFloat() ?: 0.35f
-                            val color1 = call.argument<Number>("color1")?.toInt() ?: 0xFF7C4DFF.toInt()
-                            val color2 = call.argument<Number>("color2")?.toInt() ?: 0xFFEC4899.toInt()
-                            val rainbow = call.argument<Boolean>("rainbow") ?: false
-                            val bgOpacity = call.argument<Number>("bgOpacity")?.toFloat() ?: 0.90f
-                            val ed = prefs.edit()
-                                .putString("musicWidgetStyle", style)
-                                .putFloat("musicBgDim", bgDim)
-                                .putInt("musicColor1", color1)
-                                .putInt("musicColor2", color2)
-                                .putBoolean("musicRainbow", rainbow)
-                                .putFloat("musicBgOpacity", bgOpacity.coerceIn(0f, 1f))
-                            if (bgPath.isNullOrBlank()) ed.remove("musicBgImagePath") else ed.putString("musicBgImagePath", bgPath)
-                            ed.apply()
-                            val count = MusicWidgetProvider.updateAll(this)
-                            result.success(count)
-                        } catch (e: Exception) {
-                            result.error("WIDGET_ERROR", e.localizedMessage ?: "تعذّر تحديث ويدجت الأغاني", null)
-                        }
-                    }
 
                     "syncMusicQueue" -> {
                         try {
@@ -516,27 +444,12 @@ class MainActivity : FlutterActivity() {
                                 .edit()
                                 .putString("songQueueJson", arr.toString())
                                 .apply()
-                            MusicWidgetProvider.updateAll(this)
                             result.success(true)
                         } catch (e: Exception) {
                             result.success(false)
                         }
                     }
 
-                    "requestPinMusicWidget" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            val appWidgetManager = AppWidgetManager.getInstance(this)
-                            val provider = ComponentName(this, MusicWidgetProvider::class.java)
-                            if (appWidgetManager.isRequestPinAppWidgetSupported) {
-                                val ok = appWidgetManager.requestPinAppWidget(provider, null, null)
-                                result.success(ok)
-                            } else {
-                                result.success(false)
-                            }
-                        } else {
-                            result.success(false)
-                        }
-                    }
 
                     "getBatteryLevel" -> {
                         val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -675,42 +588,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
-                    "updateMemoriesWidget" -> {
-                        try {
-                            val prefs = getSharedPreferences(MemoriesWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
-                            val title = call.argument<String>("title") ?: "ذكرياتي"
-                            val style = call.argument<String>("style") ?: "transparent"
-                            val intervalMinutes = call.argument<Number>("intervalMinutes")?.toInt() ?: 30
-                            val paths = call.argument<List<String>>("paths") ?: emptyList()
-                            prefs.edit()
-                                .putString("title", title)
-                                .putString("style", style)
-                                .putInt("intervalMinutes", intervalMinutes)
-                                .putString("paths", paths.joinToString("\n"))
-                                .putInt("currentIndex", 0)
-                                .apply()
-                            MemoriesWidgetProvider.scheduleAutoRotate(this, intervalMinutes)
-                            val count = MemoriesWidgetProvider.updateAll(this)
-                            result.success(count)
-                        } catch (e: Exception) {
-                            result.error("MEMORIES_ERROR", e.localizedMessage ?: "تعذّر تحديث ويدجت الذكريات", null)
-                        }
-                    }
 
-                    "requestPinMemoriesWidget" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            val appWidgetManager = AppWidgetManager.getInstance(this)
-                            val provider = ComponentName(this, MemoriesWidgetProvider::class.java)
-                            if (appWidgetManager.isRequestPinAppWidgetSupported) {
-                                val ok = appWidgetManager.requestPinAppWidget(provider, null, null)
-                                result.success(ok)
-                            } else {
-                                result.success(false)
-                            }
-                        } else {
-                            result.success(false)
-                        }
-                    }
 
                     "setLyricOffset" -> {
                         val ms = call.argument<Number>("offsetMs")?.toInt() ?: 0
