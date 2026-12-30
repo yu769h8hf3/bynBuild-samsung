@@ -422,20 +422,6 @@ class NativeBridge {
     return out;
   }
 
-  static Future<List<Map<String, String>>> scanDevicePhotos() async {
-    final raw = await _channel.invokeMethod<List<dynamic>>('scanDevicePhotos');
-    if (raw == null) return [];
-    final out = <Map<String, String>>[];
-    for (final item in raw) {
-      if (item is Map) {
-        out.add({
-          'title': item['title']?.toString() ?? 'صورة',
-          'path': item['path']?.toString() ?? '',
-        });
-      }
-    }
-    return out;
-  }
 
   static Future<List<Map<String, String>>> scanDeviceVideos() async {
     final raw = await _channel.invokeMethod<List<dynamic>>('scanDeviceVideos');

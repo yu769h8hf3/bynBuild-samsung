@@ -719,19 +719,6 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
-                    "scanDevicePhotos" -> {
-                        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            Manifest.permission.READ_MEDIA_IMAGES
-                        } else {
-                            Manifest.permission.READ_EXTERNAL_STORAGE
-                        }
-                        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) {
-                            performPhotoScan(result)
-                        } else {
-                            pendingImgResult = result
-                            requestPermissions(arrayOf(perm), imgPermReq)
-                        }
-                    }
 
                     "scanDeviceVideos" -> {
                         val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

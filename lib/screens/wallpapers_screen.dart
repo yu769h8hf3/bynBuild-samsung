@@ -5,7 +5,6 @@ import '../services/app_strings.dart';
 import '../services/native_bridge.dart';
 import '../services/wallpaper_renderer.dart';
 import '../widgets/wallpaper_canvas.dart';
-import 'studio_media_view.dart';
 
 class WallpapersScreen extends StatefulWidget {
   final List<WallpaperItem> customWallpapers;
@@ -202,7 +201,6 @@ class _WallpapersScreenState extends State<WallpapersScreen> {
                         _pill('dark', 'Dark'),
                         _pill('anime', 'Anime'),
                         _pill('online', 'Online'),
-                        _pill('photos', 'My Photos'),
                         if (widget.customWallpapers.isNotEmpty)
                           _pill('custom', 'Custom (${widget.customWallpapers.length})'),
                       ],
@@ -210,15 +208,7 @@ class _WallpapersScreenState extends State<WallpapersScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  if (_filter == 'photos')
-                    const Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: 92),
-                        child: DevicePhotosView(),
-                      ),
-                    )
-                  else
-                    Expanded(
+                  Expanded(
                       child: items.isEmpty
                           ? _buildEmptyState()
                           : GridView.builder(

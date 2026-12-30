@@ -2279,7 +2279,7 @@ class _MusicScreenState extends State<MusicScreen>
                         subtitle: Text(
                           song.lyrics.trim().isEmpty
                               ? 'بدون كلمات'
-                              : 'كلمات متزامنة (${song.lyrics.linesCount})',
+                              : 'كلمات متزامنة (${song.lyrics.split('\n').where((l) => l.trim().isNotEmpty).length})', 
                           style: const TextStyle(
                             fontSize: 11,
                             color: NeonPalette.textMuted,
