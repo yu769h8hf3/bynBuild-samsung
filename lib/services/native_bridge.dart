@@ -326,6 +326,38 @@ class NativeBridge {
     }
   }
 
+  static void Function(String partial)? _voicePartialCb;
+  static bool _voiceHandlerInstalled = false;
+
+  static void setVoicePartialListener(void Function(String partial)? cb) {
+    _voicePartialCb = cb;
+    if (!_voiceHandlerInstalled) {
+      _voiceHandlerInstalled = true;
+      _channel.setMethodCallHandler((call) async {
+        if (call.method == 'onVoicePartial') {
+          final text = call.arguments?.toString() ?? '';
+          if (text.isNotEmpty) _voicePartialCb?.call(text);
+        }
+        return null;
+      });
+    }
+  }
+
+  static Future<double> clearAppCache() async {
+    try {
+      final mb = await _channel.invokeMethod<double>('clearAppCache');
+      return mb ?? 0.0;
+    } catch (_) {
+      return 0.0;
+    }
+  }
+
+  static Future<void> stopVoiceInput() async {
+    try {
+      await _channel.invokeMethod('stopVoiceInput');
+    } catch (_) {}
+  }
+
   static Future<String?> startVoiceInput({String? lang, String? prompt}) async {
     try {
       return await _channel.invokeMethod<String>('startVoiceInput', {

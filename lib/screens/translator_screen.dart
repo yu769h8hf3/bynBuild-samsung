@@ -111,13 +111,27 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   }
 
   Future<void> _voiceTranslate() async {
-    if (_listening || _busy) return;
+    if (_listening) {
+      await NativeBridge.stopVoiceInput();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    if (_busy) return;
     setState(() => _listening = true);
+    NativeBridge.setVoicePartialListener((partial) {
+      if (mounted && _listening) {
+        setState(() {
+          _inputCtrl.text = partial;
+          _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: partial.length));
+        });
+      }
+    });
     try {
       final spoken = await NativeBridge.startVoiceInput(
         lang: _localeFor(_source),
         prompt: 'اتكلم باللغة ${_nameFor(_source)} للترجمة...',
       );
+      NativeBridge.setVoicePartialListener(null);
       if (!mounted) return;
       if (spoken != null && spoken.trim().isNotEmpty) {
         _inputCtrl.text = spoken.trim();

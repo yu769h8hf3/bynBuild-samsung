@@ -416,147 +416,230 @@ class _MusicScreenState extends State<MusicScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('تعديل اسم وكلمات الأغنية',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'اسم الأغنية',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF00F0FF), Color(0xFF9D4EDD), Color(0xFFFF2E93)],
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: lyricsCtrl,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                labelText: 'كلمات الأغنية (عادية أو بتوقيت [00:15.00] LRC)',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
-              ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+            decoration: const BoxDecoration(
+              color: Color(0xF50E1122),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  final extracted =
-                      await NativeBridge.extractEmbeddedLyrics(song.path);
-                  if (extracted.trim().isNotEmpty) {
-                    lyricsCtrl.text = extracted;
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                            content:
-                                Text('تم استخراج الكلمات المدمجة من الأغنية ✨')),
-                      );
-                    }
-                  } else {
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                            content:
-                                Text('الأغنية دي مفيهاش كلمات مدمجة جوه الملف')),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Icons.auto_fix_high_rounded),
-                label: const Text('استخراج الكلمات المدمجة من الملف'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  final raw = lyricsCtrl.text.trim();
-                  if (raw.isEmpty) {
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                            content: Text('أضف أو استخرج كلمات الأغنية الأول')),
-                      );
-                    }
-                    return;
-                  }
-                  const langs = [
-                    'en',
-                    'fr',
-                    'es',
-                    'ja',
-                    'ko',
-                    'ru',
-                    'tr',
-                    'de',
-                    'it',
-                    'id',
-                    'zh'
-                  ];
-                  final pickedLang = await showDialog<String>(
-                    context: ctx,
-                    builder: (dCtx) => SimpleDialog(
-                      title: const Text('اختر لغة الأغنية الأصلية'),
-                      children: langs
-                          .map((code) => SimpleDialogOption(
-                                onPressed: () => Navigator.pop(dCtx, code),
-                                child: Text(code.toUpperCase()),
-                              ))
-                          .toList(),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
-                  );
-                  if (pickedLang == null) return;
-                  try {
-                    final lines = raw.split('\n');
-                    final tr = await NativeBridge.translateLines(
-                      lines: lines,
-                      source: pickedLang,
-                      target: 'ar',
-                    );
-                    if (tr.isNotEmpty) {
-                      lyricsCtrl.text = tr.join('\n');
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                              content: Text(
-                                  'تمت ترجمة الكلمات للعربي مع الحفاظ على التوقيت ✨')),
-                        );
-                      }
-                    }
-                  } catch (e) {
-                    if (ctx.mounted) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        SnackBar(content: Text('تعذّرت الترجمة: $e')),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Icons.translate_rounded),
-                label: const Text('ترجمة الكلمات للعربي (بدون نت)'),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Icon(Icons.queue_music_rounded, color: Color(0xFF9D4EDD), size: 22),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'تعديل اسم وكلمات الأغنية',
+                          style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => Navigator.pop(ctx, false),
+                        icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('اسم الأغنية', style: TextStyle(color: Color(0xFF67E8F9), fontSize: 12, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: titleCtrl,
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFF15182B),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: const Color(0xFF00F0FF).withValues(alpha: 0.45)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFF00F0FF), width: 1.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('كلمات الأغنية (عادية أو بتوقيت [00:15.00] LRC)', style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 12, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: lyricsCtrl,
+                    maxLines: 7,
+                    style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.45),
+                    decoration: InputDecoration(
+                      hintText: '[00:15.00] اكتب أو الصق كلمات الأغنية...',
+                      hintStyle: const TextStyle(color: Colors.white30),
+                      filled: true,
+                      fillColor: const Color(0xFF15182B),
+                      contentPadding: const EdgeInsets.all(14),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: Color(0xFF9D4EDD), width: 1.4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final extracted = await NativeBridge.extractEmbeddedLyrics(song.path);
+                            if (extracted.trim().isNotEmpty) {
+                              lyricsCtrl.text = extracted;
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  const SnackBar(content: Text('تم استخراج الكلمات المدمجة من الأغنية ✨')),
+                                );
+                              }
+                            } else {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  const SnackBar(content: Text('الأغنية دي مفيهاش كلمات مدمجة جوه الملف')),
+                                );
+                              }
+                            }
+                          },
+                          icon: const Icon(Icons.auto_fix_high_rounded, color: Color(0xFF00F0FF), size: 17),
+                          label: const Text('استخراج المدمجة', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF00F0FF), fontSize: 12, fontWeight: FontWeight.w700)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFF00F0FF), width: 1.2),
+                            backgroundColor: const Color(0xFF00F0FF).withValues(alpha: 0.08),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final raw = lyricsCtrl.text.trim();
+                            if (raw.isEmpty) {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  const SnackBar(content: Text('أضف أو استخرج كلمات الأغنية الأول')),
+                                );
+                              }
+                              return;
+                            }
+                            const langs = ['en', 'fr', 'es', 'ja', 'ko', 'ru', 'tr', 'de', 'it', 'id', 'zh'];
+                            final pickedLang = await showDialog<String>(
+                              context: ctx,
+                              builder: (dCtx) => SimpleDialog(
+                                backgroundColor: const Color(0xFF14172B),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18),
+                                  side: BorderSide(color: const Color(0xFF9D4EDD).withValues(alpha: 0.5)),
+                                ),
+                                title: const Text('اختر لغة الأغنية الأصلية', style: TextStyle(color: Colors.white, fontSize: 15)),
+                                children: langs
+                                    .map((code) => SimpleDialogOption(
+                                          onPressed: () => Navigator.pop(dCtx, code),
+                                          child: Text(code.toUpperCase(), style: const TextStyle(color: Colors.white70)),
+                                        ))
+                                    .toList(),
+                              ),
+                            );
+                            if (pickedLang == null) return;
+                            try {
+                              final lines = raw.split('\n');
+                              final tr = await NativeBridge.translateLines(
+                                lines: lines,
+                                source: pickedLang,
+                                target: 'ar',
+                              );
+                              if (tr.isNotEmpty) {
+                                lyricsCtrl.text = tr.join('\n');
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(content: Text('تمت ترجمة الكلمات للعربي مع الحفاظ على التوقيت ✨')),
+                                  );
+                                }
+                              }
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(content: Text('تعذّرت الترجمة: $e')),
+                                );
+                              }
+                            }
+                          },
+                          icon: const Icon(Icons.translate_rounded, color: Color(0xFFC084FC), size: 17),
+                          label: const Text('ترجمة أوفلاين', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFFC084FC), fontSize: 12, fontWeight: FontWeight.w700)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFF9D4EDD), width: 1.2),
+                            backgroundColor: const Color(0xFF9D4EDD).withValues(alpha: 0.10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(ctx, true),
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF00F0FF), Color(0xFF9D4EDD), Color(0xFFFF2E93)],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF9D4EDD).withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Text(
+                        'حفظ الكلمات',
+                        style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('حفظ الكلمات'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
