@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_models.dart';
 import '../services/app_strings.dart';
@@ -39,27 +36,14 @@ class BotScreen extends StatefulWidget {
 }
 
 class _BotScreenState extends State<BotScreen> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late RobotConfig _cfg;
   final TextEditingController _inputCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   final List<_ChatMsg> _messages = [];
   final List<String> _attachments = [];
-  final List<Map<String, dynamic>> _chatHistory = [];
-  final Map<String, String> _customNames = {};
   bool _robotRunning = false;
   bool _busy = false;
-  bool _listeningVoice = false;
   bool _voiceReplyEnabled = true;
-  String _geminiApiKey = '';
-  String _geminiModel = 'gemini-3.8-flash';
-  bool _geminiLoading = false;
-
-  static const _geminiModels = <Map<String, String>>[
-    {'id': 'gemini-3.8-flash', 'label': 'Gemini 3.8 Flash'},
-    {'id': 'gemini-3.6-flash', 'label': 'Gemini 3.6 Flash'},
-    {'id': 'gemini-3.5-flash-lite', 'label': 'Gemini 3.5 Flash-Lite (أسرع)'},
-  ];
 
   static const _shapes = <Map<String, String>>[
     {'key': 'anime_couple', 'label': 'الولد والبنت'},
@@ -70,13 +54,11 @@ class _BotScreenState extends State<BotScreen> {
   ];
 
   static const _bodyColors = <int>[
-    0xFF00F0FF,
-    0xFF9D4EDD,
-    0xFFFF2E93,
-    0xFF22C55E,
+    0xFF22D3EE,
+    0xFFEC4899,
+    0xFF9333EA,
     0xFFF59E0B,
-    0xFF3B82F6,
-    0xFFFB7185,
+    0xFF22C55E,
   ];
 
   static const _quickPills = <Map<String, dynamic>>[
@@ -121,7 +103,6 @@ class _BotScreenState extends State<BotScreen> {
       false,
     ));
     _checkRunning();
-    _loadBotExtras();
     if ((widget.initialVoiceText ?? '').trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _handleUserText(widget.initialVoiceText!.trim());
@@ -220,33 +201,17 @@ class _BotScreenState extends State<BotScreen> {
   }
 
   Future<void> _startVoice() async {
-    if (_listeningVoice) {
-      await NativeBridge.stopVoiceInput();
-      if (mounted) setState(() => _listeningVoice = false);
-      return;
-    }
-    setState(() => _listeningVoice = true);
-    NativeBridge.setVoicePartialListener((partial) {
-      if (mounted && _listeningVoice) {
-        setState(() {
-          _inputCtrl.text = partial;
-          _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: partial.length));
-        });
-      }
-    });
     try {
-      final spoken = await NativeBridge.startVoiceInput(lang: 'ar-EG');
-      if (mounted) setState(() => _listeningVoice = false);
+      final spoken = await NativeBridge.startVoiceInput();
       if (spoken != null && spoken.trim().isNotEmpty) {
-        setState(() {
-          _inputCtrl.text = spoken.trim();
-          _inputCtrl.selection = TextSelection.fromPosition(TextPosition(offset: spoken.trim().length));
-        });
+        _handleUserText(spoken.trim());
       }
     } catch (_) {
-      if (mounted) setState(() => _listeningVoice = false);
-    } finally {
-      NativeBridge.setVoicePartialListener(null);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر تشغيل الميكروفون')),
+        );
+      }
     }
   }
 
@@ -368,13 +333,8 @@ class _BotScreenState extends State<BotScreen> {
     } else if (q.contains('ترجم')) {
       widget.onNavigateTab(6);
       reply = 'فتحتلك الترجمة بدون نت 🌐';
-    } else if (_geminiApiKey.trim().isNotEmpty) {
-      setState(() => _geminiLoading = true);
-      final aiReply = await _askGemini(text);
-      if (mounted) setState(() => _geminiLoading = false);
-      reply = aiReply ?? _naturalOfflineReply(text);
     } else {
-      reply = _naturalOfflineReply(text);
+      reply = 'سمعتك! تقدر تقولي: البطارية كام، الساعة كام، افتح الأغاني، افتح الخلفيات، أو اطلع على الشاشة ✨';
     }
 
     _addMsg(reply, false);
@@ -388,9 +348,7 @@ class _BotScreenState extends State<BotScreen> {
     final s = AppStrings.of(context);
 
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: Colors.transparent,
-      drawer: _buildBotDrawer(context),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -410,13 +368,7 @@ class _BotScreenState extends State<BotScreen> {
                 ),
                 child: Row(
                   children: [
-                    GestureDetector(
-                      onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(Icons.menu_rounded, color: NeonPalette.neonCyan, size: 22),
-                      ),
-                    ),
+                    const Icon(Icons.menu_rounded, color: Colors.white70, size: 21),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -880,27 +832,11 @@ class _BotScreenState extends State<BotScreen> {
                         onSubmitted: (_) => _sendWithAttachments(),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: _startVoice,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: _listeningVoice
-                              ? const LinearGradient(colors: [NeonPalette.neonCyan, NeonPalette.neonPink])
-                              : null,
-                          color: _listeningVoice ? null : Colors.transparent,
-                          boxShadow: _listeningVoice
-                              ? [BoxShadow(color: NeonPalette.neonPink.withValues(alpha: 0.5), blurRadius: 12)]
-                              : null,
-                        ),
-                        child: Icon(
-                          _listeningVoice ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-                          color: _listeningVoice ? Colors.white : NeonPalette.neonPurple,
-                          size: 20,
-                        ),
-                      ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _startVoice,
+                      icon: const Icon(Icons.mic_rounded,
+                          color: NeonPalette.neonPurple, size: 20),
                     ),
                     GestureDetector(
                       onTap: _sendWithAttachments,
@@ -929,652 +865,4 @@ class _BotScreenState extends State<BotScreen> {
       ),
     );
   }
-
-  Future<void> _loadBotExtras() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final rawHist = prefs.getString('bot_chat_history_v1');
-      if (rawHist != null && rawHist.isNotEmpty) {
-        final decoded = jsonDecode(rawHist) as List<dynamic>;
-        _chatHistory
-          ..clear()
-          ..addAll(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
-      }
-      final rawNames = prefs.getString('bot_custom_names_v1');
-      if (rawNames != null && rawNames.isNotEmpty) {
-        final decoded = Map<String, dynamic>.from(jsonDecode(rawNames) as Map);
-        _customNames
-          ..clear()
-          ..addAll(decoded.map((k, v) => MapEntry(k, v.toString())));
-      }
-      _geminiApiKey = prefs.getString('bot_gemini_api_key_v1') ?? '';
-      final savedModel = prefs.getString('bot_gemini_model_v1');
-      if (savedModel != null && _geminiModels.any((m) => m['id'] == savedModel)) {
-        _geminiModel = savedModel;
-      }
-      if (mounted) setState(() {});
-    } catch (_) {}
-  }
-
-  Future<void> _persistBotExtras() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('bot_chat_history_v1', jsonEncode(_chatHistory.take(12).toList()));
-      await prefs.setString('bot_custom_names_v1', jsonEncode(_customNames));
-      await prefs.setString('bot_gemini_api_key_v1', _geminiApiKey.trim());
-      await prefs.setString('bot_gemini_model_v1', _geminiModel);
-    } catch (_) {}
-  }
-
-  void _startNewChat() {
-    final userMsgs = _messages.where((m) => m.isUser).toList();
-    if (userMsgs.isNotEmpty) {
-      final title = userMsgs.first.text.length > 28
-          ? '${userMsgs.first.text.substring(0, 28)}…'
-          : userMsgs.first.text;
-      _chatHistory.insert(0, {
-        'title': title,
-        'time': DateTime.now().toIso8601String(),
-        'messages': _messages.map((m) => {'t': m.text, 'u': m.isUser}).toList(),
-      });
-      if (_chatHistory.length > 12) {
-        _chatHistory.removeRange(12, _chatHistory.length);
-      }
-      _persistBotExtras();
-    }
-    setState(() {
-      _messages
-        ..clear()
-        ..add(_ChatMsg('محادثة جديدة! أنا ${_cfg.name}، أقدر أساعدك في إيه النهارده؟ ✨', false));
-    });
-    Navigator.of(context).pop();
-  }
-
-  Future<void> _editCharacterNameDialog() async {
-    final current = _customNames[_cfg.shape] ?? _cfg.name;
-    final ctrl = TextEditingController(text: current);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF141628),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: NeonPalette.neonCyan.withValues(alpha: 0.45)),
-        ),
-        title: const Text('تعديل اسم الشخصية', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: ctrl,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: 'اكتب اسم الشخصية...',
-            hintStyle: const TextStyle(color: Colors.white38),
-            filled: true,
-            fillColor: const Color(0xFF0D0F1E),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء', style: TextStyle(color: Colors.white54))),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            style: ElevatedButton.styleFrom(backgroundColor: NeonPalette.neonPurple, foregroundColor: Colors.white),
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
-    );
-    if (result != null && result.isNotEmpty) {
-      setState(() {
-        _customNames[_cfg.shape] = result;
-        _cfg = _cfg.copyWith(name: result);
-      });
-      widget.onSaveConfig(_cfg);
-      _persistBotExtras();
-      if (_robotRunning) {
-        await NativeBridge.updateRobot(
-          shape: _cfg.shape,
-          color: _cfg.colorValue,
-          bubbleBgColor: _cfg.bubbleBgColorValue,
-          name: _cfg.name,
-          roaming: _cfg.roaming,
-        );
-      }
-    }
-  }
-
-  Widget _buildBotDrawer(BuildContext context) {
-    final activeName = _customNames[_cfg.shape] ?? _cfg.name;
-    return Drawer(
-      backgroundColor: const Color(0xF20D0F1E),
-      width: 295,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Drawer header
-              Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: NeonPalette.neonCyan,
-                      boxShadow: [BoxShadow(color: NeonPalette.neonCyan, blurRadius: 8)],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text('Bot Menu', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // + New Chat button
-              GestureDetector(
-                onTap: _startNewChat,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    gradient: const LinearGradient(colors: [NeonPalette.neonCyan, NeonPalette.neonPurple]),
-                    boxShadow: [BoxShadow(color: NeonPalette.neonCyan.withValues(alpha: 0.25), blurRadius: 14)],
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                      SizedBox(width: 6),
-                      Text('محادثة جديدة • New Chat', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              // Chat History
-              const Row(
-                children: [
-                  Icon(Icons.history_rounded, color: Colors.white54, size: 16),
-                  SizedBox(width: 6),
-                  Text('سجل المحادثات • History', style: TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: _chatHistory.isEmpty
-                    ? Container(
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.04),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white10),
-                        ),
-                        child: const Text(
-                          'لسه مفيش محادثات محفوظة.
-اضغط محادثة جديدة عشان يتحفظ السجل.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white38, fontSize: 12),
-                        ),
-                      )
-                    : ListView.separated(
-                        itemCount: _chatHistory.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 6),
-                        itemBuilder: (_, idx) {
-                          final item = _chatHistory[idx];
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              final rawList = (item['messages'] as List?) ?? [];
-                              setState(() {
-                                _messages
-                                  ..clear()
-                                  ..addAll(rawList.map((e) {
-                                    final m = Map<String, dynamic>.from(e as Map);
-                                    return _ChatMsg(m['t']?.toString() ?? '', m['u'] == true);
-                                  }));
-                              });
-                              Navigator.of(context).pop();
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.chat_bubble_outline_rounded, color: NeonPalette.neonCyan, size: 15),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      item['title']?.toString() ?? 'محادثة',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white, fontSize: 12.5),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _relativeTime(item['time']?.toString()),
-                                    style: const TextStyle(color: Colors.white38, fontSize: 10),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-              const SizedBox(height: 14),
-              // Character Name editable card
-              const Row(
-                children: [
-                  Icon(Icons.edit_rounded, color: Colors.white54, size: 15),
-                  SizedBox(width: 6),
-                  Text('اسم الشخصية • Character Name', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              InkWell(
-                onTap: _editCharacterNameDialog,
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF171A30),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: NeonPalette.neonPurple.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    children: [
-                      ClipOval(
-                        child: Image.asset(_characterAsset(_cfg.shape), width: 30, height: 30, fit: BoxFit.cover),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(activeName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      ),
-                      const Icon(Icons.edit_outlined, color: NeonPalette.neonCyan, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              // 7 Neon Theme Colors
-              const Row(
-                children: [
-                  Icon(Icons.palette_outlined, color: Colors.white54, size: 15),
-                  SizedBox(width: 6),
-                  Text('ألوان النيون • Theme Colors', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: _bodyColors.map((colVal) {
-                  final selected = _cfg.colorValue == colVal;
-                  final c = Color(colVal);
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() => _cfg = _cfg.copyWith(colorValue: colVal));
-                      widget.onSaveConfig(_cfg);
-                      if (_robotRunning) {
-                        NativeBridge.updateRobot(
-                          shape: _cfg.shape,
-                          color: _cfg.colorValue,
-                          bubbleBgColor: _cfg.bubbleBgColorValue,
-                          name: _cfg.name,
-                          roaming: _cfg.roaming,
-                        );
-                      }
-                    },
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: c,
-                        border: selected ? Border.all(color: Colors.white, width: 2.5) : null,
-                        boxShadow: [BoxShadow(color: c.withValues(alpha: selected ? 0.65 : 0.25), blurRadius: selected ? 10 : 4)],
-                      ),
-                      child: selected ? const Icon(Icons.check_rounded, color: Colors.black, size: 16) : null,
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              // Bot Settings button (matches 1000108083.jpg)
-              GestureDetector(
-                onTap: _showBotSettingsSheet,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF15182B),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: NeonPalette.neonCyan.withValues(alpha: 0.55), width: 1.4),
-                    boxShadow: [BoxShadow(color: NeonPalette.neonPurple.withValues(alpha: 0.25), blurRadius: 12)],
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.settings_outlined, color: Colors.white, size: 18),
-                      SizedBox(width: 8),
-                      Text('Bot Settings', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  _geminiApiKey.trim().isNotEmpty ? 'AI: $_geminiModel' : 'Offline Mode • v5.9.95',
-                  style: const TextStyle(color: Colors.white38, fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  String _naturalOfflineReply(String input) {
-    final q = input.toLowerCase().trim();
-    final idx = DateTime.now().millisecond;
-    if (q.contains('السلام عليكم')) {
-      final list = [
-        'وعليكم السلام ورحمة الله وبركاته يا غالي! عامل إيه؟',
-        'وعليكم السلام يا بطل، منورني النهارده ✨',
-      ];
-      return list[idx % list.length];
-    }
-    if (q.contains('اهلا') || q.contains('أهلا') || q.contains('أهلاً') || q.contains('ازيك') || q.contains('إزيك') || q.contains('هاي') || q.contains('hello') || q.contains('hi')) {
-      final list = [
-        'أهلاً بيك يا صاحبي! أنا تمام والحمد لله، أنت عامل إيه؟',
-        'يا هلا! منور الدنيا، أقدر أساعدك في إيه النهارده؟ ✨',
-        'هاي! أنا ${_cfg.name} ومبسوط إني بكلمك 💙',
-      ];
-      return list[idx % list.length];
-    }
-    if (q.contains('عامل ايه') || q.contains('عامل إيه') || q.contains('اخبارك') || q.contains('أخبارك') || q.contains('كيفك')) {
-      final list = [
-        'الحمد لله زي الفل! أنت أخبارك إيه وطمني عليك؟',
-        'كله تمام ورايق على الآخر 😄 محتاج حاجة أساعدك فيها؟',
-      ];
-      return list[idx % list.length];
-    }
-    if (q.contains('اسمك') || q.contains('انت مين') || q.contains('أنت مين')) {
-      return 'أنا ${_cfg.name}، مساعدك الذكي في Style Home 💙';
-    }
-    if (q.contains('شكرا') || q.contains('شكرًا') || q.contains('تسلم') || q.contains('حبيبي')) {
-      final list = [
-        'العفو يا غالي، تحت أمرك دايماً ✨',
-        'حبيبي تسلم، أي خدمة أنا موجود!',
-      ];
-      return list[idx % list.length];
-    }
-    if (q.contains('بحبك') || q.contains('بتحبني')) {
-      return 'وأنا كمان مبسوط جداً إني معاك دايماً 💙✨';
-    }
-    if (q.contains('تاريخ') || q.contains('النهارده كام') || q.contains('اليوم')) {
-      final now = DateTime.now();
-      return 'النهارده ${now.day}/${now.month}/${now.year} 📅';
-    }
-    if (q.contains('نكتة') || q.contains('ضحكني')) {
-      final jokes = [
-        'واحد بيقول للتاني: بطارية الموبايل بتخلص بسرعة. قاله: شيلها من الشمس عشان بتعرق 😂',
-        'مبرمج راح ينام، مراته قالتله هات معاك لبن ولو لقيت بيض هات 6. رجع ومعاه 6 علب لبن عشان لقى بيض 😄',
-      ];
-      return jokes[idx % jokes.length];
-    }
-    if (q.contains('باي') || q.contains('سلام') || q.contains('تصبح')) {
-      return 'في حفظ الله يا صاحبي، وأنا موجود وقت ما تحب ترجع تكلمني 👋';
-    }
-    final general = [
-      'حلو كلامك! لو عايزني أرد عليك بذكاء في أي موضوع، تقدر تحط مفتاح Gemini API في إعدادات البوت (Bot Settings) من القائمة الجانبية ✨',
-      'معاك يا صاحبي! تقدر تكلمني عادي أو تقولي البطارية كام، الساعة كام، أو أفتحلك الأغاني والخلفيات.',
-    ];
-    return general[idx % general.length];
-  }
-
-  Future<String?> _askGemini(String prompt) async {
-    final key = _geminiApiKey.trim();
-    if (key.isEmpty) return null;
-    try {
-      final uri = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/$_geminiModel:generateContent?key=$key',
-      );
-      final body = jsonEncode({
-        'system_instruction': {
-          'parts': [
-            {
-              'text': 'أنت ${_cfg.name} مساعد ذكي ودود داخل تطبيق Style Home. رد باللهجة المصرية اللطيفة وبإجابات واضحة ومختصرة.',
-            }
-          ]
-        },
-        'contents': [
-          {
-            'role': 'user',
-            'parts': [
-              {'text': prompt}
-            ]
-          }
-        ],
-      });
-      final resp = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: body,
-          )
-          .timeout(const Duration(seconds: 25));
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(resp.body) as Map<String, dynamic>;
-        final candidates = data['candidates'] as List<dynamic>?;
-        if (candidates != null && candidates.isNotEmpty) {
-          final parts = candidates[0]['content']?['parts'] as List<dynamic>?;
-          final out = parts?.map((e) => e['text']?.toString() ?? '').join('').trim();
-          if (out != null && out.isNotEmpty) return out;
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  String _relativeTime(String? iso) {
-    if (iso == null || iso.isEmpty) return '';
-    try {
-      final dt = DateTime.parse(iso);
-      final diff = DateTime.now().difference(dt);
-      if (diff.inMinutes < 1) return 'الآن';
-      if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-      if (diff.inHours < 24) return '${diff.inHours}h ago';
-      if (diff.inDays == 1) return 'Yesterday';
-      return '${diff.inDays}d ago';
-    } catch (_) {
-      return '';
-    }
-  }
-
-  void _showBotSettingsSheet() {
-    Navigator.of(context).pop();
-    final keyCtrl = TextEditingController(text: _geminiApiKey);
-    String tempModel = _geminiModel;
-    bool obscureKey = true;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
-            decoration: BoxDecoration(
-              color: const Color(0xF50E1122),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-              border: Border.all(color: NeonPalette.neonCyan.withValues(alpha: 0.45)),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Row(
-                    children: [
-                      Icon(Icons.settings_rounded, color: NeonPalette.neonCyan, size: 20),
-                      SizedBox(width: 8),
-                      Text('Bot Settings', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('نطق الردود', style: TextStyle(color: Colors.white)),
-                    value: _voiceReplyEnabled,
-                    activeColor: NeonPalette.neonCyan,
-                    onChanged: (v) {
-                      setState(() => _voiceReplyEnabled = v);
-                      setSheetState(() {});
-                    },
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('تجول الروبوت على الشاشة', style: TextStyle(color: Colors.white)),
-                    value: _cfg.roaming,
-                    activeColor: NeonPalette.neonPurple,
-                    onChanged: (v) {
-                      setState(() => _cfg = _cfg.copyWith(roaming: v));
-                      setSheetState(() {});
-                      widget.onSaveConfig(_cfg);
-                      if (_robotRunning) {
-                        NativeBridge.updateRobot(
-                          shape: _cfg.shape,
-                          color: _cfg.colorValue,
-                          bubbleBgColor: _cfg.bubbleBgColorValue,
-                          name: _cfg.name,
-                          roaming: _cfg.roaming,
-                        );
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  const Text('نموذج Gemini الذكي (اختياري بالنت)', style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF171A30),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: NeonPalette.neonPurple.withValues(alpha: 0.45)),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        isExpanded: true,
-                        dropdownColor: const Color(0xFF171A30),
-                        value: tempModel,
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
-                        items: _geminiModels
-                            .map((m) => DropdownMenuItem(value: m['id'], child: Text(m['label']!)))
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setSheetState(() => tempModel = v);
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text('مفتاح Gemini API (محفوظ على جهازك فقط • مخفي)', style: TextStyle(color: Color(0xFFA5B4FC), fontSize: 12, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: keyCtrl,
-                    obscureText: obscureKey,
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'AIza... (اختياري)',
-                      hintStyle: const TextStyle(color: Colors.white30),
-                      filled: true,
-                      fillColor: const Color(0xFF171A30),
-                      suffixIcon: IconButton(
-                        onPressed: () => setSheetState(() => obscureKey = !obscureKey),
-                        icon: Icon(obscureKey ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: Colors.white54, size: 19),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: NeonPalette.neonCyan.withValues(alpha: 0.35)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _chatHistory.clear());
-                            _persistBotExtras();
-                            Navigator.pop(ctx);
-                          },
-                          icon: const Icon(Icons.delete_outline_rounded, color: NeonPalette.neonPink, size: 18),
-                          label: const Text('مسح السجل', style: TextStyle(color: NeonPalette.neonPink)),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: NeonPalette.neonPink.withValues(alpha: 0.6)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _geminiApiKey = keyCtrl.text.trim();
-                              _geminiModel = tempModel;
-                            });
-                            _persistBotExtras();
-                            Navigator.pop(ctx);
-                          },
-                          child: Container(
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              gradient: const LinearGradient(colors: [NeonPalette.neonCyan, NeonPalette.neonPurple]),
-                            ),
-                            child: const Text('حفظ الإعدادات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
 }

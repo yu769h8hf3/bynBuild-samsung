@@ -552,7 +552,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             const Text(
-                              'v5.9.95',
+                              'v1.0.0',
                               style: TextStyle(
                                 color: Colors.white60,
                                 fontSize: 12.5,
@@ -562,50 +562,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                         const SizedBox(height: 14),
-                        GestureDetector(
-                          onTap: () async {
-                            final freedMb = await NativeBridge.clearAppCache();
-                            if (!mounted) return;
-                            final msg = freedMb >= 0.1
-                                ? 'تم تنظيف ${freedMb.toStringAsFixed(1)} MB من الكاش المؤقت (حزم الترجمة أوفلاين محفوظة)'
-                                : 'الكاش المؤقت نظيف بالفعل (حزم الترجمة أوفلاين محفوظة)';
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(msg)),
-                            );
-                          },
-                          child: Container(
-                            height: 44,
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: NeonPalette.cyan.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: NeonPalette.cyan.withValues(alpha: 0.45),
-                                width: 1.1,
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.cleaning_services_rounded,
-                                  color: NeonPalette.cyan,
-                                  size: 18,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'تنظيف الكاش المؤقت',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
                         GestureDetector(
                           onTap: () {
                             NativeBridge.launchApp(

@@ -38,7 +38,6 @@ class MainActivity : FlutterActivity() {
     private var pendingAudioResult: MethodChannel.Result? = null
     private val voiceReq = 7302
     private var pendingVoiceResult: MethodChannel.Result? = null
-    private var inlineSpeechRecognizer: android.speech.SpeechRecognizer? = null
     private var nativeChannel: MethodChannel? = null
     private var overlayVoicePending = false
     private val audioPermReq = 7303
@@ -83,327 +82,112 @@ class MainActivity : FlutterActivity() {
             i.getBooleanExtra("openAppPicker", false) -> {
                 i.removeExtra("openAppPicker"); overlayActionHandled = true; showInstalledApps()
             }
-            i.getBooleanExtra("openTranslator", false) -> {
-                i.removeExtra("openTranslator"); overlayActionHandled = true
-                Toast.makeText(this, "تم فتح المترجم — الصق أو شارك النص المحدد ✨", Toast.LENGTH_SHORT).show()
-            }
-            i.getBooleanExtra("openBotTab", false) -> {
-                i.removeExtra("openBotTab"); overlayActionHandled = true
-                Toast.makeText(this, "تم فتح المساعد الذكي 💙", Toast.LENGTH_SHORT).show()
-            }
             i.getBooleanExtra("openTasks", false) -> {
-                i.removeExtra("openTasks"); overlayActionHandled = true
+                i.removeExtra("openTasks"); overlayActionHandled = true; showAssistantTasks()
             }
             i.getBooleanExtra("openDrawPad", false) -> {
-                i.removeExtra("openDrawPad"); overlayActionHandled = true
+                i.removeExtra("openDrawPad"); overlayActionHandled = true; showDrawingPad()
             }
             i.getBooleanExtra("openScreenShare", false) -> {
-                i.removeExtra("openScreenShare"); overlayActionHandled = true
+                i.removeExtra("openScreenShare"); overlayActionHandled = true; showScreenShareInfo()
             }
         }
     }
-
-    private data class AppEntry(
-        val label: String,
-        val packageName: String,
-        val className: String,
-        val icon: android.graphics.drawable.Drawable?
-    )
 
     private fun showInstalledApps() {
-        if (isFinishing || isDestroyed) return
-        val density = resources.displayMetrics.density
-        fun dp(v: Int): Int = (v * density).toInt()
-
-        val cardOuter = android.widget.FrameLayout(this).apply {
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.parseColor("#00F0FF"),
-                    Color.parseColor("#9D4EDD"),
-                    Color.parseColor("#FF2E93")
-                )
-            ).apply { cornerRadius = dp(24).toFloat() }
-        }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#F20D0F1E"))
-                cornerRadius = dp(22).toFloat()
-            }
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-        }
-        val titleTv = android.widget.TextView(this).apply {
-            text = "Open App"
-            setTextColor(Color.WHITE)
-            textSize = 18f
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val closeBtn = android.widget.TextView(this).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 18f
-            setPadding(dp(10), dp(4), dp(6), dp(4))
-        }
-        header.addView(titleTv)
-        header.addView(closeBtn)
-        card.addView(header)
-
-        val searchInput = EditText(this).apply {
-            hint = "Search apps..."
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            isSingleLine = true
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#181C32"))
-                cornerRadius = dp(18).toFloat()
-                setStroke(1, Color.argb(90, 0, 240, 255))
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(10)
-                bottomMargin = dp(12)
-            }
-        }
-        card.addView(searchInput)
-
-        val loadingTv = android.widget.TextView(this).apply {
-            text = "جاري تحميل التطبيقات..."
-            setTextColor(Color.parseColor("#A5B4FC"))
-            textSize = 13f
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(8), dp(28), dp(8), dp(28))
-        }
-        card.addView(loadingTv)
-
-        val scroll = android.widget.ScrollView(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(360)
-            )
-        }
-        val gridContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        scroll.addView(gridContainer)
-        card.addView(scroll)
-        cardOuter.addView(card)
-
-        val dialog = AlertDialog.Builder(this)
-            .setView(cardOuter)
-            .create()
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        closeBtn.setOnClickListener { try { dialog.dismiss() } catch (_: Exception) { } }
         try {
-            dialog.show()
-        } catch (_: Exception) {
-            return
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(launcher, 0)
+            }.filter { it.activityInfo.packageName != packageName }
+                .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.getDefault()) }
+            if (apps.isEmpty()) {
+                Toast.makeText(this, "لم أجد تطبيقات قابلة للفتح", Toast.LENGTH_SHORT).show(); return
+            }
+            val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("افتح تطبيق")
+                .setItems(labels) { _, which ->
+                    val info = apps[which].activityInfo
+                    val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setClassName(info.packageName, info.name)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try { startActivity(launch) } catch (_: Exception) {
+                        Toast.makeText(this, "تعذّر فتح التطبيق", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("إغلاق", null)
+                .show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "تعذّر عرض التطبيقات", Toast.LENGTH_SHORT).show()
         }
-
-        // Load installed apps & icons on a background thread to completely prevent ANR!
-        Thread {
-            val loaded = try {
-                val pm = packageManager
-                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val resolved = if (Build.VERSION.SDK_INT >= 33) {
-                    pm.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.queryIntentActivities(launcher, 0)
-                }
-                resolved.filter { it.activityInfo.packageName != packageName }
-                    .mapNotNull { ri ->
-                        try {
-                            AppEntry(
-                                label = ri.loadLabel(pm).toString(),
-                                packageName = ri.activityInfo.packageName,
-                                className = ri.activityInfo.name,
-                                icon = try { ri.loadIcon(pm) } catch (_: Exception) { null }
-                            )
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                    .sortedBy { it.label.lowercase(Locale.getDefault()) }
-            } catch (_: Exception) {
-                emptyList()
-            }
-
-            runOnUiThread {
-                if (isFinishing || isDestroyed || !dialog.isShowing) return@runOnUiThread
-                loadingTv.visibility = View.GONE
-                if (loaded.isEmpty()) {
-                    loadingTv.text = "لم أجد تطبيقات قابلة للفتح"
-                    loadingTv.visibility = View.VISIBLE
-                    return@runOnUiThread
-                }
-                scroll.visibility = View.VISIBLE
-
-                fun renderGrid(filter: String) {
-                    gridContainer.removeAllViews()
-                    val q = filter.trim().lowercase(Locale.getDefault())
-                    val items = if (q.isEmpty()) loaded else loaded.filter {
-                        it.label.lowercase(Locale.getDefault()).contains(q)
-                    }
-                    val cols = 4
-                    var rowLayout: LinearLayout? = null
-                    items.forEachIndexed { idx, entry ->
-                        if (idx % cols == 0) {
-                            rowLayout = LinearLayout(this).apply {
-                                orientation = LinearLayout.HORIZONTAL
-                                weightSum = cols.toFloat()
-                                layoutParams = LinearLayout.LayoutParams(
-                                    LinearLayout.LayoutParams.MATCH_PARENT,
-                                    LinearLayout.LayoutParams.WRAP_CONTENT
-                                ).apply { bottomMargin = dp(10) }
-                            }
-                            gridContainer.addView(rowLayout)
-                        }
-                        val cell = LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                            gravity = android.view.Gravity.CENTER_HORIZONTAL
-                            setPadding(dp(4), dp(8), dp(4), dp(8))
-                            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                            setOnClickListener {
-                                try {
-                                    dialog.dismiss()
-                                    val launch = Intent(Intent.ACTION_MAIN)
-                                        .addCategory(Intent.CATEGORY_LAUNCHER)
-                                        .setClassName(entry.packageName, entry.className)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    startActivity(launch)
-                                } catch (_: Exception) {
-                                    Toast.makeText(this@MainActivity, "تعذّر فتح التطبيق", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                        val iconBox = android.widget.FrameLayout(this).apply {
-                            layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
-                            setPadding(dp(6), dp(6), dp(6), dp(6))
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                setColor(Color.parseColor("#181C32"))
-                                cornerRadius = dp(14).toFloat()
-                                setStroke(1, Color.argb(65, 157, 78, 221))
-                            }
-                        }
-                        val img = android.widget.ImageView(this).apply {
-                            layoutParams = android.widget.FrameLayout.LayoutParams(
-                                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                            )
-                            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                            if (entry.icon != null) setImageDrawable(entry.icon)
-                        }
-                        iconBox.addView(img)
-                        val lbl = android.widget.TextView(this).apply {
-                            text = entry.label
-                            setTextColor(Color.WHITE)
-                            textSize = 10.5f
-                            maxLines = 1
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                            gravity = android.view.Gravity.CENTER
-                            setPadding(dp(2), dp(5), dp(2), 0)
-                        }
-                        cell.addView(iconBox)
-                        cell.addView(lbl)
-                        rowLayout?.addView(cell)
-                    }
-                    // Pad trailing row
-                    val rem = items.size % cols
-                    if (rem != 0 && rowLayout != null) {
-                        for (k in 0 until (cols - rem)) {
-                            rowLayout?.addView(View(this).apply {
-                                layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-                            })
-                        }
-                    }
-                }
-
-                renderGrid("")
-                searchInput.addTextChangedListener(object : android.text.TextWatcher {
-                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                        renderGrid(s?.toString() ?: "")
-                    }
-                    override fun afterTextChanged(s: android.text.Editable?) {}
-                })
-            }
-        }.start()
     }
 
+    private fun showAssistantTasks() {
+        val prefs = getSharedPreferences("assistant_tasks", Context.MODE_PRIVATE)
+        val tasks = prefs.getStringSet("items", emptySet())?.toMutableList() ?: mutableListOf()
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 12, 28, 4) }
+        val input = EditText(this).apply { hint = "اكتب مهمة جديدة" }
+        list.addView(input)
+        val taskText = if (tasks.isEmpty()) "لا توجد مهام محفوظة حالياً" else tasks.joinToString("\n") { "• $it" }
+        val current = android.widget.TextView(this).apply { text = taskText; textSize = 15f; setPadding(0, 12, 0, 12) }
+        list.addView(current)
+        AlertDialog.Builder(this)
+            .setTitle("مهامي")
+            .setView(list)
+            .setPositiveButton("إضافة") { _, _ ->
+                val value = input.text.toString().trim()
+                if (value.isNotEmpty()) {
+                    tasks.add(value)
+                    prefs.edit().putStringSet("items", tasks.toSet()).apply()
+                    Toast.makeText(this, "تمت إضافة المهمة", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("مسح المهام") { _, _ ->
+                prefs.edit().remove("items").apply()
+                Toast.makeText(this, "تم مسح قائمة المهام", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
 
-    private fun startInlineVoiceInput(lang: String, result: MethodChannel.Result) {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4411)
-            result.error("NO_MIC_PERMISSION", "اسمح بإذن الميكروفون الأول وجرّب تاني", null)
-            return
+    private fun showDrawingPad() {
+        val pad = AssistantDrawingView(this)
+        val holder = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 12, 16, 8)
+            addView(pad, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 520))
         }
-        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
-            result.error("VOICE_UNAVAILABLE", "التعرف على الصوت غير متاح على الجهاز", null)
-            return
-        }
-        try {
-            pendingVoiceResult?.let {
-                try { it.success("") } catch (_: Exception) { }
+        AlertDialog.Builder(this)
+            .setTitle("ارسم للمساعد")
+            .setView(holder)
+            .setPositiveButton("حفظ الرسم") { _, _ ->
+                try {
+                    val bitmap = Bitmap.createBitmap(pad.width.coerceAtLeast(1), pad.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bitmap)
+                    canvas.drawColor(Color.WHITE)
+                    pad.draw(canvas)
+                    val file = File(cacheDir, "assistant_drawing_${System.currentTimeMillis()}.png")
+                    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    Toast.makeText(this, "تم حفظ الرسم. أرفقه في محادثة المساعد ليتمكن من مراجعته.", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "تعذّر حفظ الرسم", Toast.LENGTH_SHORT).show()
+                }
             }
-            pendingVoiceResult = result
-            inlineSpeechRecognizer?.destroy()
-            inlineSpeechRecognizer = android.speech.SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
-                sr.setRecognitionListener(object : android.speech.RecognitionListener {
-                    override fun onReadyForSpeech(params: android.os.Bundle?) {}
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() {}
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {
-                        val partial = partialResults?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull()?.trim().orEmpty()
-                        if (partial.isNotEmpty()) {
-                            runOnUiThread {
-                                try { nativeChannel?.invokeMethod("onVoicePartial", partial) } catch (_: Exception) { }
-                            }
-                        }
-                    }
-                    override fun onResults(results: android.os.Bundle?) {
-                        val spoken = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull()?.trim().orEmpty()
-                        val cb = pendingVoiceResult
-                        pendingVoiceResult = null
-                        try { cb?.success(spoken) } catch (_: Exception) { }
-                    }
-                    override fun onError(error: Int) {
-                        val cb = pendingVoiceResult
-                        pendingVoiceResult = null
-                        try { cb?.success("") } catch (_: Exception) { }
-                    }
-                    override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
-                })
-            }
-            val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            }
-            inlineSpeechRecognizer?.startListening(speechIntent)
-        } catch (e: Exception) {
-            pendingVoiceResult = null
-            try { result.error("VOICE_ERROR", "تعذّر تشغيل الميكروفون المباشر", null) } catch (_: Exception) { }
-        }
+            .setNeutralButton("مسح الرسم") { _, _ -> pad.clearDrawing() }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun showScreenShareInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("مشاركة الشاشة")
+            .setMessage("مشاركة الشاشة تحتاج موافقتك من نافذة أندرويد، كما أن فهم محتوى الشاشة وإرساله للمساعد يحتاج ربط محرك ذكاء اصطناعي يدعم الصور أو الشاشة. النسخة الحالية محلية، لذلك لم أفعّل التقاطاً خفياً للشاشة.")
+            .setPositiveButton("حسناً", null)
+            .show()
     }
 
     private fun maybeStartOverlayVoiceCapture() {
@@ -786,41 +570,22 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "startVoiceInput" -> {
-                        val lang = call.argument<String>("lang") ?: "ar-EG"
-                        startInlineVoiceInput(lang, result)
-                    }
-
-                    "clearAppCache" -> {
-                        Thread {
-                            var freedBytes = 0L
-                            fun deleteDirContents(dir: File?) {
-                                if (dir == null || !dir.exists()) return
-                                dir.listFiles()?.forEach { f ->
-                                    try {
-                                        if (f.isDirectory) {
-                                            deleteDirContents(f)
-                                            f.delete()
-                                        } else {
-                                            freedBytes += f.length()
-                                            f.delete()
-                                        }
-                                    } catch (_: Exception) { }
-                                }
-                            }
-                            deleteDirContents(cacheDir)
-                            deleteDirContents(externalCacheDir)
-                            val freedMb = (freedBytes / (1024.0 * 1024.0))
-                            runOnUiThread {
-                                result.success(freedMb)
-                            }
-                        }.start()
-                    }
-
-                    "stopVoiceInput" -> {
                         try {
-                            inlineSpeechRecognizer?.stopListening()
-                        } catch (_: Exception) { }
-                        result.success(true)
+                            val lang = call.argument<String>("lang") ?: "ar-EG"
+                            val prompt = call.argument<String>("prompt") ?: "اتكلم مع روبوت ستايل هوم..."
+                            pendingVoiceResult = result
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+                            }
+                            @Suppress("DEPRECATION")
+                            startActivityForResult(intent, voiceReq)
+                        } catch (e: Exception) {
+                            pendingVoiceResult = null
+                            result.error("VOICE_ERROR", "ميزة التعرف على الصوت غير متاحة على الجهاز", null)
+                        }
                     }
 
 
@@ -876,89 +641,26 @@ class MainActivity : FlutterActivity() {
 
                     "botSpeak" -> {
                         val text = call.argument<String>("text") ?: ""
-                        val rawLang = call.argument<String>("lang")?.trim().orEmpty()
-                        if (text.isNotBlank() && ttsReady && tts != null) {
+                        val lang = call.argument<String>("lang")
+                        if (text.isNotBlank() && ttsReady) {
                             try {
-                                val engine = tts!!
-                                val baseCode = rawLang.substringBefore("-").substringBefore("_").lowercase(Locale.US)
-                                val candidates = when (baseCode) {
-                                    "zh" -> listOf(Locale.SIMPLIFIED_CHINESE, Locale("zh", "CN"), Locale.TRADITIONAL_CHINESE, Locale("zh"))
-                                    "ko" -> listOf(Locale.KOREA, Locale("ko", "KR"), Locale("ko"))
-                                    "ja" -> listOf(Locale.JAPAN, Locale("ja", "JP"), Locale("ja"))
-                                    "en" -> listOf(Locale.US, Locale.UK, Locale("en"))
-                                    "ar" -> listOf(Locale("ar", "EG"), Locale("ar", "SA"), Locale("ar"))
-                                    "fr" -> listOf(Locale.FRANCE, Locale("fr", "FR"), Locale("fr"))
-                                    "es" -> listOf(Locale("es", "ES"), Locale("es", "US"), Locale("es"))
-                                    "de" -> listOf(Locale.GERMANY, Locale("de", "DE"), Locale("de"))
-                                    "it" -> listOf(Locale.ITALY, Locale("it", "IT"), Locale("it"))
-                                    "ru" -> listOf(Locale("ru", "RU"), Locale("ru"))
-                                    "tr" -> listOf(Locale("tr", "TR"), Locale("tr"))
-                                    "pt" -> listOf(Locale("pt", "BR"), Locale("pt", "PT"), Locale("pt"))
-                                    "hi" -> listOf(Locale("hi", "IN"), Locale("hi"))
-                                    "ur" -> listOf(Locale("ur", "PK"), Locale("ur", "IN"), Locale("ur"))
-                                    "fa" -> listOf(Locale("fa", "IR"), Locale("fa"))
-                                    "nl" -> listOf(Locale("nl", "NL"), Locale("nl"))
-                                    "pl" -> listOf(Locale("pl", "PL"), Locale("pl"))
-                                    "sv" -> listOf(Locale("sv", "SE"), Locale("sv"))
-                                    "el" -> listOf(Locale("el", "GR"), Locale("el"))
-                                    "th" -> listOf(Locale("th", "TH"), Locale("th"))
-                                    "vi" -> listOf(Locale("vi", "VN"), Locale("vi"))
-                                    "id" -> listOf(Locale("id", "ID"), Locale("in", "ID"), Locale("id"))
-                                    else -> {
-                                        val parsed = if (rawLang.isNotBlank()) Locale.forLanguageTag(rawLang) else Locale("ar", "EG")
-                                        listOf(parsed)
+                                if (!lang.isNullOrBlank()) {
+                                    val locale = Locale.forLanguageTag(lang)
+                                    val chk = tts?.setLanguage(locale)
+                                    if (chk == TextToSpeech.LANG_MISSING_DATA || chk == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                        tts?.setLanguage(Locale("ar"))
                                     }
-                                }
-
-                                var langOk = false
-                                for (loc in candidates) {
-                                    val chk = engine.setLanguage(loc)
-                                    if (chk != TextToSpeech.LANG_MISSING_DATA && chk != TextToSpeech.LANG_NOT_SUPPORTED) {
-                                        langOk = true
-                                        break
-                                    }
-                                }
-
-                                // Smart fallback: search installed TTS voices matching the 2-letter prefix (handles cmn-CN, kor, etc.)
-                                if (!langOk && baseCode.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                                    val matchedVoice = try {
-                                        engine.voices?.firstOrNull { v ->
-                                            val vl = v.locale?.language?.lowercase(Locale.US).orEmpty()
-                                            vl == baseCode || (baseCode == "zh" && vl == "cmn") || (baseCode == "id" && vl == "in")
-                                        }
-                                    } catch (_: Exception) { null }
-                                    if (matchedVoice != null) {
-                                        engine.voice = matchedVoice
-                                        langOk = true
-                                    }
-                                }
-
-                                if (langOk) {
-                                    engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tts_${System.currentTimeMillis()}")
-                                    result.success(true)
                                 } else {
-                                    // Honest notification instead of silently trying to speak Korean/Chinese with Arabic voice!
-                                    runOnUiThread {
-                                        Toast.makeText(
-                                            this,
-                                            "حزمة نطق (${baseCode.uppercase(Locale.US)}) مش منزّلة في TTS الجهاز — نزّلها من إعدادات تحويل النص لكلام",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                    try {
-                                        val install = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        }
-                                        startActivity(install)
-                                    } catch (_: Exception) { }
-                                    result.success(false)
+                                    tts?.setLanguage(Locale("ar"))
                                 }
-                            } catch (e: Exception) {
-                                result.success(false)
+                            } catch (_: Exception) {
                             }
-                        } else {
-                            result.success(false)
+                            val clean = text.replace(Regex("[\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF]+"), "").trim()
+                            if (clean.isNotEmpty()) {
+                                tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "bot_reply")
+                            }
                         }
+                        result.success(true)
                     }
 
                     "botStopSpeak" -> {
@@ -1181,6 +883,30 @@ class MainActivity : FlutterActivity() {
                 }
             }.start()
         }
+    }
+
+    private class AssistantDrawingView(context: Context) : View(context) {
+        private val paths = mutableListOf<Path>()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 7f
+            strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        }
+        private var active: Path? = null
+        init { setBackgroundColor(Color.WHITE) }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            paths.forEach { canvas.drawPath(it, paint) }
+            active?.let { canvas.drawPath(it, paint) }
+        }
+        override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { active = Path().apply { moveTo(event.x, event.y) }; invalidate(); return true }
+                android.view.MotionEvent.ACTION_MOVE -> { active?.lineTo(event.x, event.y); invalidate(); return true }
+                android.view.MotionEvent.ACTION_UP -> { active?.let { paths.add(it) }; active = null; invalidate(); return true }
+            }
+            return true
+        }
+        fun clearDrawing() { paths.clear(); active = null; invalidate() }
     }
 
     private fun getFileName(uri: Uri): String? {

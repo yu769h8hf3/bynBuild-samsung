@@ -75,22 +75,6 @@ class _StyleHomeAppState extends State<StyleHomeApp> {
         colorSchemeSeed: seed,
         brightness: Brightness.light,
         scaffoldBackgroundColor: const Color(0xFFF4F5FA),
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xEB0F1222),
-          elevation: 8,
-          insetPadding: const EdgeInsets.fromLTRB(26, 0, 26, 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: const BorderSide(color: Color(0xB300F0FF), width: 1.25),
-          ),
-          contentTextStyle: const TextStyle(
-            color: Colors.white,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-          ),
-          actionTextColor: const Color(0xFF00F0FF),
-        ),
         appBarTheme: const AppBarTheme(
           centerTitle: false,
           backgroundColor: Colors.transparent,
@@ -111,22 +95,6 @@ class _StyleHomeAppState extends State<StyleHomeApp> {
         colorSchemeSeed: seed,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: NeonPalette.bgTop,
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xEB0F1222),
-          elevation: 8,
-          insetPadding: const EdgeInsets.fromLTRB(26, 0, 26, 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: const BorderSide(color: Color(0xB300F0FF), width: 1.25),
-          ),
-          contentTextStyle: const TextStyle(
-            color: Colors.white,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-          ),
-          actionTextColor: const Color(0xFF00F0FF),
-        ),
         appBarTheme: const AppBarTheme(
           centerTitle: false,
           backgroundColor: Colors.transparent,

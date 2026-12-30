@@ -380,17 +380,7 @@ class _LockStudioScreenState extends State<LockStudioScreen> {
                           onTap: () {
                             widget.onSaveConfig(_cfg);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-          content: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              Icon(Icons.verified_rounded, color: Color(0xFF2DD4BF), size: 20),
-              SizedBox(width: 8),
-              Text('تم حفظ التخصيص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-            ],
-          ),
-        ),
+                              const SnackBar(content: Text('تم حفظ التخصيص')),
                             );
                           },
                         ),

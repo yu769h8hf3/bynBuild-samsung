@@ -1,7 +1,7 @@
 name: home_lock_studio
-description: تطبيق عربي لتخصيص الخلفيات والأنيمي وشاشة القفل والأغاني.
+description: تطبيق عربي لتخصيص الخلفيات والأنيمي وشاشة القفل والويدجتس.
 publish_to: 'none'
-version: 5.9.95+6
+version: 1.0.0+1
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
