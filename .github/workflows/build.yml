@@ -205,8 +205,28 @@ jobs:
                   g = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 35', g)
                   g = re.sub(r'targetSdk\s*=\s*flutter\.targetSdkVersion', 'targetSdk = 35', g)
                   g = re.sub(r'targetSdkVersion\s+flutter\.targetSdkVersion', 'targetSdkVersion 35', g)
-                  g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 21', g)
-                  g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 21', g)
+                  g = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', g)
+                  g = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', g)
+                  if "dev.ffmpegkit-maintained:ffmpeg-kit-full" not in g:
+                      ff_line = (
+                          '    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7")\n'
+                          if is_kts
+                          else "    implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7'\n"
+                      )
+                      if re.search(r'dependencies\s*\{', g):
+                          g = re.sub(r'(dependencies\s*\{\s*\n?)', r'\1' + ff_line, g, count=1)
+                      else:
+                          g += "\ndependencies {\n" + ff_line + "}\n"
+                  if "com.google.mlkit:text-recognition" not in g:
+                      ocr_line = (
+                          '    implementation("com.google.mlkit:text-recognition:16.0.1")\n'
+                          if gp.endswith(".kts")
+                          else "    implementation 'com.google.mlkit:text-recognition:16.0.1'\n"
+                      )
+                      if re.search(r'dependencies\s*\{', g):
+                          g = re.sub(r'(dependencies\s*\{\s*\n?)', r'\1' + ocr_line, g, count=1)
+                      else:
+                          g += "\ndependencies {\n" + ocr_line + "}\n"
                   if "com.google.mlkit:translate" not in g:
                       dep_line = (
                           '    implementation("com.google.mlkit:translate:17.0.3")\n'
@@ -226,6 +246,104 @@ jobs:
 
       - name: Generate app launcher icon
         run: dart run flutter_launcher_icons
+
+      - name: Configure persistent release keystore signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Applying permanent release keystore from GitHub Secrets..."
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release.jks\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+          elif [ -f "native_android/signing/release.jks" ]; then
+            echo "Applying bundled permanent keystore (native_android/signing/release.jks)..."
+            cp native_android/signing/release.jks android/app/release.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release.jks\n' \
+              "StyleHome@2026" "StyleHome@2026" "stylehome" > android/key.properties
+          else
+            echo "::warning::No keystore found. Using default debug signing."
+          fi
+
+          if [ -f "android/key.properties" ]; then
+            python3 - << 'PYEOF'
+          import os
+
+          if os.path.exists("android/app/build.gradle.kts"):
+              path = "android/app/build.gradle.kts"
+              g = open(path, "r", encoding="utf-8").read()
+              if "keystoreProperties" not in g:
+                  header = (
+                      "import java.util.Properties\n"
+                      "import java.io.FileInputStream\n\n"
+                      "val keystoreProperties = Properties()\n"
+                      "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
+                  )
+                  g = header + g
+                  sig_block = (
+                      "    signingConfigs {\n"
+                      "        create(\"release\") {\n"
+                      "            if (keystorePropertiesFile.exists()) {\n"
+                      "                keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
+                      "                keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
+                      "                storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
+                      "                storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
+                      "            }\n"
+                      "        }\n"
+                      "    }\n\n"
+                  )
+                  idx = g.find("buildTypes {")
+                  if idx != -1:
+                      line_start = g.rfind("\n", 0, idx) + 1
+                      g = g[:line_start] + sig_block + g[line_start:]
+                  g = g.replace(
+                      'signingConfig = signingConfigs.getByName("debug")',
+                      'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+                  )
+                  open(path, "w", encoding="utf-8").write(g)
+                  print("Patched build.gradle.kts with persistent release signingConfig")
+          elif os.path.exists("android/app/build.gradle"):
+              path = "android/app/build.gradle"
+              g = open(path, "r", encoding="utf-8").read()
+              if "keystoreProperties" not in g:
+                  header = (
+                      "def keystoreProperties = new Properties()\n"
+                      "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
+                  )
+                  g = header + g
+                  sig_block = (
+                      "    signingConfigs {\n"
+                      "        release {\n"
+                      "            if (keystorePropertiesFile.exists()) {\n"
+                      "                keyAlias keystoreProperties['keyAlias']\n"
+                      "                keyPassword keystoreProperties['keyPassword']\n"
+                      "                storeFile file(keystoreProperties['storeFile'])\n"
+                      "                storePassword keystoreProperties['storePassword']\n"
+                      "            }\n"
+                      "        }\n"
+                      "    }\n\n"
+                  )
+                  idx = g.find("buildTypes {")
+                  if idx != -1:
+                      line_start = g.rfind("\n", 0, idx) + 1
+                      g = g[:line_start] + sig_block + g[line_start:]
+                  g = g.replace(
+                      'signingConfig signingConfigs.debug',
+                      'signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug',
+                  )
+                  open(path, "w", encoding="utf-8").write(g)
+                  print("Patched build.gradle with persistent release signingConfig")
+          PYEOF
+          fi
 
       - name: Build release APK
         run: flutter build apk --release --no-tree-shake-icons
