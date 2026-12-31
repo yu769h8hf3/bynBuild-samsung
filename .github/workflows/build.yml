@@ -237,8 +237,32 @@ jobs:
                           g = re.sub(r'(dependencies\s*\{\s*\n?)', r'\1' + dep_line, g, count=1)
                       else:
                           g += "\ndependencies {\n" + dep_line + "}\n"
+                  if "proguard-rules.pro" not in g:
+                      pro_line = (
+                          '            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n'
+                          if gp.endswith(".kts")
+                          else "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n"
+                      )
+                      if re.search(r'buildTypes\s*\{[^}]*?release\s*\{', g, re.S):
+                          g = re.sub(
+                              r'(buildTypes\s*\{[^}]*?release\s*\{\s*\n?)',
+                              r'\1' + pro_line,
+                              g,
+                              count=1,
+                              flags=re.S,
+                          )
                   with open(gp, "w", encoding="utf-8") as f:
                       f.write(g)
+
+          os.makedirs("android/app", exist_ok=True)
+          with open("android/app/proguard-rules.pro", "w", encoding="utf-8") as f:
+              f.write(
+                  "-dontwarn com.arthenica.smartexception.**\n"
+                  "-dontwarn com.arthenica.ffmpegkit.**\n"
+                  "-keep class com.arthenica.ffmpegkit.** { *; }\n"
+                  "-keep class com.google.mlkit.** { *; }\n"
+                  "-dontwarn com.google.mlkit.**\n"
+              )
           PY
 
       - name: Install dependencies
