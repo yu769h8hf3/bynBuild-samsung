@@ -1034,7 +1034,7 @@ class _BotScreenState extends State<BotScreen> {
         await NativeBridge.updateRobotConfig(
           shape: _cfg.shape,
           color: _cfg.colorValue,
-          bubbleBgColor: _cfg.bubbleBgColorValue,
+          bubbleBgColor: _cfg.bubbleBgValue,
           name: _cfg.name,
           roaming: _cfg.roaming,
         );
@@ -1229,7 +1229,7 @@ class _BotScreenState extends State<BotScreen> {
                         NativeBridge.updateRobotConfig(
                           shape: _cfg.shape,
                           color: _cfg.colorValue,
-                          bubbleBgColor: _cfg.bubbleBgColorValue,
+                          bubbleBgColor: _cfg.bubbleBgValue,
                           name: _cfg.name,
                           roaming: _cfg.roaming,
                         );
@@ -1470,7 +1470,7 @@ class _BotScreenState extends State<BotScreen> {
                         NativeBridge.updateRobotConfig(
                           shape: _cfg.shape,
                           color: _cfg.colorValue,
-                          bubbleBgColor: _cfg.bubbleBgColorValue,
+                          bubbleBgColor: _cfg.bubbleBgValue,
                           name: _cfg.name,
                           roaming: _cfg.roaming,
                         );
