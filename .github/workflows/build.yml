@@ -210,7 +210,7 @@ jobs:
                   if "dev.ffmpegkit-maintained:ffmpeg-kit-full" not in g:
                       ff_line = (
                           '    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7")\n'
-                          if is_kts
+                          if gp.endswith(".kts")
                           else "    implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7'\n"
                       )
                       if re.search(r'dependencies\s*\{', g):
