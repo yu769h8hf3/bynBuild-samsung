@@ -1031,7 +1031,7 @@ class _BotScreenState extends State<BotScreen> {
       widget.onSaveConfig(_cfg);
       _persistBotExtras();
       if (_robotRunning) {
-        await NativeBridge.updateRobot(
+        await NativeBridge.updateRobotConfig(
           shape: _cfg.shape,
           color: _cfg.colorValue,
           bubbleBgColor: _cfg.bubbleBgColorValue,
@@ -1117,8 +1117,7 @@ class _BotScreenState extends State<BotScreen> {
                           border: Border.all(color: Colors.white10),
                         ),
                         child: const Text(
-                          'لسه مفيش محادثات محفوظة.
-اضغط محادثة جديدة عشان يتحفظ السجل.',
+                          'لسه مفيش محادثات محفوظة.\nاضغط محادثة جديدة عشان يتحفظ السجل.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white38, fontSize: 12),
                         ),
@@ -1227,7 +1226,7 @@ class _BotScreenState extends State<BotScreen> {
                       setState(() => _cfg = _cfg.copyWith(colorValue: colVal));
                       widget.onSaveConfig(_cfg);
                       if (_robotRunning) {
-                        NativeBridge.updateRobot(
+                        NativeBridge.updateRobotConfig(
                           shape: _cfg.shape,
                           color: _cfg.colorValue,
                           bubbleBgColor: _cfg.bubbleBgColorValue,
@@ -1468,7 +1467,7 @@ class _BotScreenState extends State<BotScreen> {
                       setSheetState(() {});
                       widget.onSaveConfig(_cfg);
                       if (_robotRunning) {
-                        NativeBridge.updateRobot(
+                        NativeBridge.updateRobotConfig(
                           shape: _cfg.shape,
                           color: _cfg.colorValue,
                           bubbleBgColor: _cfg.bubbleBgColorValue,

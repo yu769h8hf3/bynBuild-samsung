@@ -577,10 +577,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             height: 44,
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              color: NeonPalette.cyan.withValues(alpha: 0.10),
+                              color: NeonPalette.neonCyan.withValues(alpha: 0.10),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: NeonPalette.cyan.withValues(alpha: 0.45),
+                                color: NeonPalette.neonCyan.withValues(alpha: 0.45),
                                 width: 1.1,
                               ),
                             ),
@@ -589,7 +589,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               children: [
                                 Icon(
                                   Icons.cleaning_services_rounded,
-                                  color: NeonPalette.cyan,
+                                  color: NeonPalette.neonCyan,
                                   size: 18,
                                 ),
                                 SizedBox(width: 8),
