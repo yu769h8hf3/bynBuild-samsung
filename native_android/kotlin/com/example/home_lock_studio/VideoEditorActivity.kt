@@ -751,7 +751,7 @@ class VideoEditorActivity : Activity() {
             pushUndo()
             val idx = speedOptions.indexOfFirst { abs(it - speed) < 0.01f }
             speed = speedOptions[(idx + 1) % speedOptions.size]
-            sLb.text = fmtSpeed(speed)
+            speedSubTv.text = fmtSpeed(speed)
             applySpeed()
         }
         speedSubTv = sLb
@@ -760,7 +760,7 @@ class VideoEditorActivity : Activity() {
         val (filterTile, fLb) = squareToolTile("◐", "Filters", neonPink) {
             pushUndo()
             filterIdx = (filterIdx + 1) % filterNames.size
-            fLb.text = filterNames[filterIdx]
+            filterSubTv.text = filterNames[filterIdx]
             applyFilterAndCrop()
         }
         filterSubTv = fLb
@@ -770,7 +770,7 @@ class VideoEditorActivity : Activity() {
             pushUndo()
             isMuted = !isMuted
             applyMute()
-            aLb.text = if (isMuted) "Muted" else "On"
+            audioSubTv.text = if (isMuted) "Muted" else "On"
         }
         audioSubTv = aLb
         toolsRow.addView(audioTile)
@@ -781,7 +781,7 @@ class VideoEditorActivity : Activity() {
         val (cropTile, cLb) = squareToolTile("▣", "HD", neonPink) {
             pushUndo()
             cropIdx = (cropIdx + 1) % cropLabels.size
-            cLb.text = cropLabels[cropIdx]
+            cropSubTv.text = cropLabels[cropIdx]
             applyFilterAndCrop()
         }
         cropSubTv = cLb
@@ -792,7 +792,7 @@ class VideoEditorActivity : Activity() {
 
         val (langTile, lLb) = squareToolTile("🌐", sourceLangs[srcLangIdx].uppercase(), neonPurple) {
             srcLangIdx = (srcLangIdx + 1) % sourceLangs.size
-            lLb.text = sourceLangs[srcLangIdx].uppercase()
+            langSubTv.text = sourceLangs[srcLangIdx].uppercase()
         }
         langSubTv = lLb
         toolsRow.addView(langTile)
