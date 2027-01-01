@@ -358,6 +358,17 @@ class NativeBridge {
     } catch (_) {}
   }
 
+  static Future<String> downloadOfflineVoicePack(String lang) async {
+    try {
+      final res = await _channel.invokeMethod<String>('downloadOfflineVoicePack', {
+        'lang': lang,
+      });
+      return res ?? 'unavailable';
+    } catch (_) {
+      return 'unavailable';
+    }
+  }
+
   static Future<String?> startVoiceInput({String? lang, String? prompt}) async {
     try {
       return await _channel.invokeMethod<String>('startVoiceInput', {

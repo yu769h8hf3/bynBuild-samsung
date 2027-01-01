@@ -552,7 +552,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                             const Text(
-                              'v5.9.95',
+                              'v5.9.96',
                               style: TextStyle(
                                 color: Colors.white60,
                                 fontSize: 12.5,

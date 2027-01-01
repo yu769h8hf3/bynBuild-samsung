@@ -50,20 +50,18 @@ class _VideosScreenState extends State<VideosScreen> {
   void _openPlayer(Map<String, String> v) {
     final path = v['path'] ?? '';
     if (path.isEmpty) return;
+    final list = _filtered;
+    final idx = list.indexWhere((e) => e['path'] == path);
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => VideoPlayerScreen(
           path: path,
           title: v['title'] ?? 'فيديو',
+          playlist: list,
+          initialIndex: idx >= 0 ? idx : 0,
         ),
       ),
     );
-  }
-
-  void _openEditor(Map<String, String> v) {
-    final path = v['path'] ?? '';
-    if (path.isEmpty) return;
-    NativeBridge.openVideoEditor(path, v['title'] ?? 'فيديو');
   }
 
   String _fmtDur(String raw) {
@@ -234,23 +232,52 @@ class _VideosScreenState extends State<VideosScreen> {
               size: 25,
             ),
           ),
-          IconButton(
-            tooltip: 'تحديث الفيديوهات',
-            onPressed: _loading ? null : _scan,
-            icon: _loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xFF22D3EE),
-                    ),
-                  )
-                : Icon(
-                    Icons.sensors_rounded,
-                    color: Colors.white.withValues(alpha: 0.92),
-                    size: 25,
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: _loading ? null : _scan,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: const Color(0xFF22D3EE).withValues(alpha: 0.14),
+                  border: Border.all(
+                    color: const Color(0xFF22D3EE).withValues(alpha: 0.55),
+                    width: 1.1,
                   ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_loading)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF22D3EE),
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.refresh_rounded,
+                        color: Color(0xFF67E8F9),
+                        size: 19,
+                      ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      'تحديث',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -397,34 +424,6 @@ class _VideosScreenState extends State<VideosScreen> {
                     ),
                     const Spacer(),
                     GestureDetector(
-                      onTap: () => _openEditor(v),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(24),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF22D3EE), Color(0xFFA855F7), Color(0xFFEC4899)],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFA855F7).withValues(alpha: 0.45),
-                              blurRadius: 12,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Text(
-                          'Edit Video',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    GestureDetector(
                       onTap: () => _openPlayer(v),
                       child: Container(
                         width: 42,
@@ -449,29 +448,6 @@ class _VideosScreenState extends State<VideosScreen> {
                         ),
                         child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 25),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              // Mid-right secondary pill buttons (Edit & Play)
-              Positioned(
-                top: 90,
-                right: 14,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _miniGlassPill(
-                      icon: Icons.content_cut_rounded,
-                      label: 'Edit',
-                      colors: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
-                      onTap: () => _openEditor(v),
-                    ),
-                    const SizedBox(width: 8),
-                    _miniGlassPill(
-                      icon: Icons.play_arrow_rounded,
-                      label: 'Play',
-                      colors: const [Color(0xFF06B6D4), Color(0xFF38BDF8)],
-                      onTap: () => _openPlayer(v),
                     ),
                   ],
                 ),
@@ -532,54 +508,6 @@ class _VideosScreenState extends State<VideosScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _miniGlassPill({
-    required IconData icon,
-    required String label,
-    required List<Color> colors,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5.5),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            colors: [
-              colors[0].withValues(alpha: 0.88),
-              colors[1].withValues(alpha: 0.78),
-            ],
-          ),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.35),
-            width: 0.9,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colors[0].withValues(alpha: 0.35),
-              blurRadius: 10,
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: Colors.white, size: 14),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -713,14 +641,7 @@ class _VideosScreenState extends State<VideosScreen> {
               colors: const [Color(0xFF6366F1), Color(0xFFA855F7)],
               onTap: () => _openPlayer(v),
             ),
-            const SizedBox(width: 7),
-            // Glowing Edit/Scissors circle
-            _circleActionBtn(
-              icon: Icons.content_cut_rounded,
-              iconSize: 16,
-              colors: const [Color(0xFF8B5CF6), Color(0xFFC026D3)],
-              onTap: () => _openEditor(v),
-            ),
+
           ],
         ),
       ),

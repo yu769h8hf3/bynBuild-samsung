@@ -351,7 +351,9 @@ class MainActivity : FlutterActivity() {
             result.error("NO_MIC_PERMISSION", "اسمح بإذن الميكروفون الأول وجرّب تاني", null)
             return
         }
-        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+        val hasOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        if (!hasOnDevice && !android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
             result.error("VOICE_UNAVAILABLE", "التعرف على الصوت غير متاح على الجهاز", null)
             return
         }
@@ -361,7 +363,12 @@ class MainActivity : FlutterActivity() {
             }
             pendingVoiceResult = result
             inlineSpeechRecognizer?.destroy()
-            inlineSpeechRecognizer = android.speech.SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
+            val recognizer = if (hasOnDevice) {
+                android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            } else {
+                android.speech.SpeechRecognizer.createSpeechRecognizer(this)
+            }
+            inlineSpeechRecognizer = recognizer.also { sr ->
                 sr.setRecognitionListener(object : android.speech.RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {}
                     override fun onBeginningOfSpeech() {}
@@ -387,7 +394,20 @@ class MainActivity : FlutterActivity() {
                     override fun onError(error: Int) {
                         val cb = pendingVoiceResult
                         pendingVoiceResult = null
-                        try { cb?.success("") } catch (_: Exception) { }
+                        val offlineHint = when (error) {
+                            android.speech.SpeechRecognizer.ERROR_NETWORK,
+                            android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                            android.speech.SpeechRecognizer.ERROR_SERVER,
+                            android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                            android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                                "التعرف الصوتي بدون نت يحتاج تفعيل حزمة اللغة ($lang) من إعدادات الصوت في الجهاز"
+                            else -> null
+                        }
+                        if (offlineHint != null) {
+                            try { cb?.error("OFFLINE_VOICE_ERR", offlineHint, null) } catch (_: Exception) { }
+                        } else {
+                            try { cb?.success("") } catch (_: Exception) { }
+                        }
                     }
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
                 })
@@ -396,6 +416,7 @@ class MainActivity : FlutterActivity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -415,6 +436,7 @@ class MainActivity : FlutterActivity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "اتكلم مع الشخصية")
             }
             @Suppress("DEPRECATION")
@@ -821,6 +843,46 @@ class MainActivity : FlutterActivity() {
                             inlineSpeechRecognizer?.stopListening()
                         } catch (_: Exception) { }
                         result.success(true)
+                    }
+
+                    "downloadOfflineVoicePack" -> {
+                        val lang = call.argument<String>("lang") ?: "ar-EG"
+                        var triggered = false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+                        ) {
+                            try {
+                                val sr = android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                                val modelIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                }
+                                sr.triggerModelDownload(modelIntent)
+                                triggered = true
+                            } catch (_: Exception) {
+                                triggered = false
+                            }
+                        }
+                        if (!triggered) {
+                            val opened = listOf(
+                                Intent("com.google.android.tts.engine.INSTALL_TTS_DATA"),
+                                Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+                                Intent("android.speech.tts.engine.INSTALL_TTS_DATA"),
+                                Intent(Settings.ACTION_SETTINGS)
+                            ).any { candidate ->
+                                try {
+                                    candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    startActivity(candidate)
+                                    true
+                                } catch (_: Exception) {
+                                    false
+                                }
+                            }
+                            result.success(if (opened) "settings" else "unavailable")
+                        } else {
+                            result.success("triggered")
+                        }
                     }
 
 

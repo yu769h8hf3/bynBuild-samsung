@@ -7,7 +7,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
+import android.content.ComponentName
+import android.service.quicksettings.TileService
 import android.content.ClipboardManager
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -192,6 +195,7 @@ class RobotOverlayService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 isRunning = false
+                syncQuickTileState()
                 removeLiveScreenOverlay()
                 removeAppPickerOverlay()
                 removeCircleOverlay()
@@ -238,6 +242,23 @@ class RobotOverlayService : Service() {
         bodyColor = intent.getIntExtra("color", bodyColor)
         bubbleBgColor = intent.getIntExtra("bubbleBgColor", bubbleBgColor)
         roaming = intent.getBooleanExtra("roaming", roaming)
+        syncQuickTileState()
+    }
+
+    private fun syncQuickTileState() {
+        try {
+            getSharedPreferences(AssistantQuickTileService.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(AssistantQuickTileService.KEY_SHAPE, shape)
+                .putString(AssistantQuickTileService.KEY_NAME, botName)
+                .apply()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                TileService.requestListeningState(
+                    this,
+                    ComponentName(this, AssistantQuickTileService::class.java)
+                )
+            }
+        } catch (_: Exception) { }
     }
 
     private fun applyConfigToViews() {
@@ -566,7 +587,7 @@ class RobotOverlayService : Service() {
         card.addView(srcLabel)
 
         val srcText = TextView(this).apply {
-            text = "انسخ أي جملة ثم لف الدائرة لترجمتها فوراً أوفلاين ✨"
+            text = "لف الدائرة حول أي نص على الشاشة لقراءته وترجمته فوراً ✨"
             setTextColor(Color.WHITE)
             textSize = 13.5f
             setLineSpacing(4f, 1.15f)
@@ -639,7 +660,22 @@ class RobotOverlayService : Service() {
             showBubble("تم نسخ الترجمة ✅")
         })
         actionsRow.addView(chipBtn("Speak", "#9D4EDD") {
-            speakDirect(arText.text?.toString().orEmpty())
+            val selected = srcText.text?.toString()?.trim().orEmpty()
+            val translated = arText.text?.toString()?.trim().orEmpty()
+            val toSpeak = when {
+                translated.isNotEmpty() &&
+                    !translated.startsWith("الترجمة العربية") &&
+                    !translated.startsWith("جاري الترجمة") &&
+                    !translated.startsWith("فعّل خدمة") &&
+                    !translated.startsWith("لم يتم العثور") -> translated
+                selected.isNotEmpty() && !selected.startsWith("لف الدائرة") -> selected
+                else -> ""
+            }
+            if (toSpeak.isNotEmpty()) {
+                speakDirect(toSpeak)
+            } else {
+                showBubble("حدد نصاً على الشاشة أولاً لقراءته.")
+            }
         })
         actionsRow.addView(chipBtn("Ask Bot", "#FF2E93") {
             removeCircleOverlay()
@@ -661,30 +697,97 @@ class RobotOverlayService : Service() {
             cardOuter.layoutParams = lp
             cardOuter.visibility = View.VISIBLE
 
-            // Read latest clipboard text & translate offline immediately via ML Kit
-            val clipText = try {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-            } catch (_: Exception) { "" }
-
-            if (clipText.isNotEmpty() && !clipText.startsWith("تحديد من الشاشة")) {
-                srcText.text = clipText.take(260)
-                arText.text = "جاري الترجمة أوفلاين..."
+            // Read real screen text inside drawn circle bounds (Accessibility -> Screenshot OCR fallback)
+            // Never reads stale clipboard text.
+            fun handleExtractedText(raw: String) {
+                val clean = raw.trim()
+                if (clean.isEmpty()) {
+                    srcText.text = "لم يتم العثور على نص داخل الدائرة"
+                    arText.text = "جرّب تحديد منطقة أوضح تحتوي على نص ظاهر على الشاشة."
+                    return
+                }
+                val snippet = clean.take(400)
+                srcText.text = snippet
+                arText.text = "جاري الترجمة محلياً بدون نت..."
                 OfflineTranslator.translateLines(
-                    lines = listOf(clipText.take(260)),
+                    lines = listOf(snippet),
                     sourceCode = "en",
                     targetCode = "ar",
                     onSuccess = { res ->
                         handler.post {
-                            arText.text = res.firstOrNull()?.takeIf { it.isNotBlank() } ?: clipText
+                            arText.text = res.firstOrNull()?.takeIf { it.isNotBlank() } ?: snippet
                         }
                     },
                     onError = { _ ->
                         handler.post {
-                            arText.text = "نزّل حزمة الإنجليزية أوفلاين من المترجم عشان تترجم بدون نت"
+                            arText.text = snippet
                         }
                     }
                 )
+            }
+
+            if (!ScreenReaderAccessibilityService.isEnabled()) {
+                srcText.text = "يلزم تفعيل خدمة قراءة الشاشة"
+                arText.text = "فعّل خدمة (قارئ الشاشة ستايل هوم) من إعدادات إمكانية الوصول لقراءة النص المحدد مباشرة."
+                try {
+                    val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) { }
+            } else {
+                val nodeText = ScreenReaderAccessibilityService.extractTextInBounds(
+                    bounds = bounds,
+                    excludePackage = packageName
+                )
+                if (nodeText.isNotEmpty()) {
+                    handleExtractedText(nodeText)
+                } else {
+                    srcText.text = "جاري قراءة النص المحدد من الشاشة..."
+                    arText.text = "..."
+                    val prevVis = overlayRoot.visibility
+                    overlayRoot.visibility = View.INVISIBLE
+                    handler.postDelayed({
+                        ScreenReaderAccessibilityService.captureScreenBitmap(
+                            onSuccess = { fullBmp ->
+                                val x = bounds.left.toInt().coerceIn(0, (fullBmp.width - 1).coerceAtLeast(0))
+                                val y = bounds.top.toInt().coerceIn(0, (fullBmp.height - 1).coerceAtLeast(0))
+                                val w = bounds.width().toInt().coerceIn(1, (fullBmp.width - x).coerceAtLeast(1))
+                                val h = bounds.height().toInt().coerceIn(1, (fullBmp.height - y).coerceAtLeast(1))
+                                val cropped = try {
+                                    Bitmap.createBitmap(fullBmp, x, y, w, h)
+                                } catch (_: Exception) {
+                                    fullBmp
+                                }
+                                OfflineOcr.recognizeText(
+                                    bitmap = cropped,
+                                    onSuccess = { ocrText ->
+                                        handler.post {
+                                            overlayRoot.visibility = prevVis
+                                            handleExtractedText(ocrText)
+                                        }
+                                        if (cropped !== fullBmp) cropped.recycle()
+                                        fullBmp.recycle()
+                                    },
+                                    onError = { _ ->
+                                        handler.post {
+                                            overlayRoot.visibility = prevVis
+                                            handleExtractedText("")
+                                        }
+                                        if (cropped !== fullBmp) cropped.recycle()
+                                        fullBmp.recycle()
+                                    }
+                                )
+                            },
+                            onError = { _ ->
+                                handler.post {
+                                    overlayRoot.visibility = prevVis
+                                    handleExtractedText("")
+                                }
+                            }
+                        )
+                    }, 120L)
+                }
             }
         }
 
@@ -1166,25 +1269,63 @@ class RobotOverlayService : Service() {
             showCircleToSelectOverlay()
         })
         barRoot.addView(barChip("Read Text") {
-            val clipText = try {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-            } catch (_: Exception) { "" }
-            if (clipText.isEmpty()) {
-                showBubble("انسخ أي نص على الشاشة وبعدين اضغط Read Text عشان أقرأه وأترجمه ✨")
-            } else {
-                speakDirect(clipText.take(280))
-                showBubble("جاري قراءة وترجمة النص أوفلاين...")
+            if (!ScreenReaderAccessibilityService.isEnabled()) {
+                showBubble("فعّل خدمة (قارئ الشاشة ستايل هوم) من إمكانية الوصول لقراءة الصفحة مباشرة ✨")
+                try {
+                    val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) { }
+                return@barChip
+            }
+
+            fun readAndSpeak(raw: String) {
+                val clean = raw.trim()
+                if (clean.isEmpty()) {
+                    showBubble("لم يتم العثور على نص ظاهر في هذه الصفحة.")
+                    return
+                }
+                val snippet = clean.take(600)
+                speakDirect(snippet.take(360))
+                showBubble(snippet.take(220))
                 OfflineTranslator.translateLines(
-                    lines = listOf(clipText.take(240)),
+                    lines = listOf(snippet.take(280)),
                     sourceCode = "en",
                     targetCode = "ar",
                     onSuccess = { res ->
-                        val translated = res.firstOrNull()?.takeIf { it.isNotBlank() } ?: clipText
-                        showBubble(translated)
+                        val translated = res.firstOrNull()?.takeIf { it.isNotBlank() } ?: snippet
+                        showBubble(translated.take(220))
                     },
                     onError = { _ ->
-                        showBubble(clipText.take(160))
+                        showBubble(snippet.take(220))
+                    }
+                )
+            }
+
+            val pageText = ScreenReaderAccessibilityService.extractVisibleScreenText(
+                excludePackage = packageName
+            )
+            if (pageText.isNotEmpty()) {
+                readAndSpeak(pageText)
+            } else {
+                showBubble("جاري قراءة الصفحة من الشاشة...")
+                ScreenReaderAccessibilityService.captureScreenBitmap(
+                    onSuccess = { fullBmp ->
+                        OfflineOcr.recognizeText(
+                            bitmap = fullBmp,
+                            onSuccess = { ocrText ->
+                                handler.post { readAndSpeak(ocrText) }
+                                fullBmp.recycle()
+                            },
+                            onError = { _ ->
+                                handler.post { readAndSpeak("") }
+                                fullBmp.recycle()
+                            }
+                        )
+                    },
+                    onError = { _ ->
+                        handler.post { readAndSpeak("") }
                     }
                 )
             }

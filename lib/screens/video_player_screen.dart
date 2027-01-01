@@ -520,92 +520,128 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 6),
-                                // Transport row
-                                Row(
-                                  children: [
-                                    // LOCK button
-                                    GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          _locked = true;
-                                          _controlsVisible = true;
-                                        });
-                                        _hideTimer?.cancel();
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.08),
-                                          borderRadius: BorderRadius.circular(18),
-                                          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                                        ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(Icons.lock_outline_rounded, color: Colors.white70, size: 15),
-                                            SizedBox(width: 5),
-                                            Text('LOCK', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    IconButton(
-                                      onPressed: () => _seekBy(-10),
-                                      icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 26),
-                                    ),
-                                    IconButton(
-                                      onPressed: () => _playNeighbor(-1),
-                                      icon: const Icon(Icons.skip_previous_rounded, color: Colors.white70, size: 28),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    // Glowing vortex play/pause button
-                                    GestureDetector(
-                                      onTap: _togglePlay,
-                                      child: Container(
-                                        width: 54,
-                                        height: 54,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: const LinearGradient(colors: [_neonCyan, _neonPurple, _neonPink]),
-                                          boxShadow: [
-                                            BoxShadow(color: _neonCyan.withValues(alpha: 0.35), blurRadius: 16),
-                                          ],
-                                        ),
+                                // Transport row (forced LTR so Left = Previous, Right = Next)
+                                Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: Row(
+                                    children: [
+                                      // LOCK button
+                                      GestureDetector(
+                                        onTap: () {
+                                          setState(() {
+                                            _locked = true;
+                                            _controlsVisible = true;
+                                          });
+                                          _hideTimer?.cancel();
+                                        },
                                         child: Container(
-                                          margin: const EdgeInsets.all(2.2),
-                                          decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF101326)),
-                                          child: Icon(
-                                            c.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                            color: Colors.white,
-                                            size: 30,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(alpha: 0.08),
+                                            borderRadius: BorderRadius.circular(18),
+                                            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(Icons.lock_outline_rounded, color: Colors.white70, size: 15),
+                                              SizedBox(width: 4),
+                                              Text('LOCK', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                                            ],
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    IconButton(
-                                      onPressed: () => _playNeighbor(1),
-                                      icon: const Icon(Icons.skip_next_rounded, color: Colors.white70, size: 28),
-                                    ),
-                                    IconButton(
-                                      onPressed: () => _seekBy(10),
-                                      icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 26),
-                                    ),
-                                    const Spacer(),
-                                    IconButton(
-                                      tooltip: 'ملء الشاشة',
-                                      onPressed: () {
-                                        setState(() => _coverFit = !_coverFit);
-                                        _scheduleHide();
-                                      },
-                                      icon: Icon(
-                                        _coverFit ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-                                        color: _coverFit ? _neonCyan : Colors.white70,
-                                        size: 24,
+                                      const Spacer(),
+                                      IconButton(
+                                        tooltip: 'رجوع 10 ثوانٍ',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _seekBy(-10),
+                                        icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 25),
                                       ),
-                                    ),
-                                  ],
+                                      // Left side control: Previous video (enlarged, same neon design)
+                                      Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          onTap: () => _playNeighbor(-1),
+                                          customBorder: const CircleBorder(),
+                                          child: Container(
+                                            width: 48,
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.white.withValues(alpha: 0.10),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.24), width: 1.2),
+                                            ),
+                                            child: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 36),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // Glowing vortex play/pause button
+                                      GestureDetector(
+                                        onTap: _togglePlay,
+                                        child: Container(
+                                          width: 56,
+                                          height: 56,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            gradient: const LinearGradient(colors: [_neonCyan, _neonPurple, _neonPink]),
+                                            boxShadow: [
+                                              BoxShadow(color: _neonCyan.withValues(alpha: 0.35), blurRadius: 16),
+                                            ],
+                                          ),
+                                          child: Container(
+                                            margin: const EdgeInsets.all(2.2),
+                                            decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF101326)),
+                                            child: Icon(
+                                              c.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                              color: Colors.white,
+                                              size: 32,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      // Right side control: Next video (enlarged, same neon design)
+                                      Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          onTap: () => _playNeighbor(1),
+                                          customBorder: const CircleBorder(),
+                                          child: Container(
+                                            width: 48,
+                                            height: 48,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Colors.white.withValues(alpha: 0.10),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.24), width: 1.2),
+                                            ),
+                                            child: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 36),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'تقديم 10 ثوانٍ',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () => _seekBy(10),
+                                        icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 25),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        tooltip: 'ملء الشاشة',
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: () {
+                                          setState(() => _coverFit = !_coverFit);
+                                          _scheduleHide();
+                                        },
+                                        icon: Icon(
+                                          _coverFit ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                                          color: _coverFit ? _neonCyan : Colors.white70,
+                                          size: 24,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),

@@ -39,6 +39,7 @@ class _HomeShellState extends State<HomeShell> {
   static const List<int> _navOrder = [0, 1, 2, 7, 4, 6, 5];
   int _index = 0;
   bool _loading = true;
+  bool _musicNavHidden = false;
 
   List<WallpaperItem> _customWallpapers = [];
   List<SongItem> _songs = [];
@@ -174,8 +175,12 @@ class _HomeShellState extends State<HomeShell> {
   void _goToTab(int logicalIdx) {
     final page = _navOrder.indexOf(logicalIdx);
     if (page < 0) return;
-    if (_index != logicalIdx) {
-      setState(() => _index = logicalIdx);
+    final hideForMusic = logicalIdx == 2;
+    if (_index != logicalIdx || _musicNavHidden != hideForMusic) {
+      setState(() {
+        _index = logicalIdx;
+        _musicNavHidden = hideForMusic;
+      });
     }
     if (_pageController.hasClients) {
       _pageController.animateToPage(
@@ -254,8 +259,11 @@ class _HomeShellState extends State<HomeShell> {
             onPageChanged: (page) {
               if (page >= 0 && page < _navOrder.length) {
                 final next = _navOrder[page];
-                if (_index != next) {
-                  setState(() => _index = next);
+                if (_index != next || (next != 2 && _musicNavHidden)) {
+                  setState(() {
+                    _index = next;
+                    if (next != 2) _musicNavHidden = false;
+                  });
                 }
               }
             },
@@ -302,9 +310,49 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ],
           ),
+          if (_index == 2 && _musicNavHidden)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 44,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onVerticalDragEnd: (details) {
+                  if ((details.primaryVelocity ?? 0) < -120) {
+                    setState(() => _musicNavHidden = false);
+                  }
+                },
+                onVerticalDragUpdate: (details) {
+                  if (details.delta.dy < -8) {
+                    setState(() => _musicNavHidden = false);
+                  }
+                },
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    width: 48,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(4),
+                      color: Colors.white.withValues(alpha: 0.45),
+                      boxShadow: [
+                        BoxShadow(
+                          color: NeonPalette.neonCyan.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
-      bottomNavigationBar: _buildFloatingNavBar(isDark),
+      bottomNavigationBar: (_index == 2 && _musicNavHidden)
+          ? null
+          : _buildFloatingNavBar(isDark),
     );
   }
 

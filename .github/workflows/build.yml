@@ -171,13 +171,26 @@ jobs:
               "AssistantQuickTileService": '''
             <service
             android:name=".AssistantQuickTileService"
-            android:label="المساعد العائم"
+            android:label="ユセフ"
             android:icon="@drawable/ic_assistant_quick_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+            </service>''',
+              "ScreenReaderAccessibilityService": '''
+            <service
+            android:name=".ScreenReaderAccessibilityService"
+            android:label="قارئ الشاشة ستايل هوم"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_reader_accessibility" />
             </service>''',
           }
 
@@ -237,32 +250,8 @@ jobs:
                           g = re.sub(r'(dependencies\s*\{\s*\n?)', r'\1' + dep_line, g, count=1)
                       else:
                           g += "\ndependencies {\n" + dep_line + "}\n"
-                  if "proguard-rules.pro" not in g:
-                      pro_line = (
-                          '            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")\n'
-                          if gp.endswith(".kts")
-                          else "            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'\n"
-                      )
-                      if re.search(r'buildTypes\s*\{[^}]*?release\s*\{', g, re.S):
-                          g = re.sub(
-                              r'(buildTypes\s*\{[^}]*?release\s*\{\s*\n?)',
-                              r'\1' + pro_line,
-                              g,
-                              count=1,
-                              flags=re.S,
-                          )
                   with open(gp, "w", encoding="utf-8") as f:
                       f.write(g)
-
-          os.makedirs("android/app", exist_ok=True)
-          with open("android/app/proguard-rules.pro", "w", encoding="utf-8") as f:
-              f.write(
-                  "-dontwarn com.arthenica.smartexception.**\n"
-                  "-dontwarn com.arthenica.ffmpegkit.**\n"
-                  "-keep class com.arthenica.ffmpegkit.** { *; }\n"
-                  "-keep class com.google.mlkit.** { *; }\n"
-                  "-dontwarn com.google.mlkit.**\n"
-              )
           PY
 
       - name: Install dependencies

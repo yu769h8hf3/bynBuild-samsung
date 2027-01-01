@@ -266,8 +266,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                             const SizedBox(width: 6),
                             Text(
                               offlineReady
-                                  ? 'Offline Mode Active'
-                                  : 'Google ML Kit • 30-60 MB',
+                                  ? 'ترجمة محلية كاملة • Offline'
+                                  : 'وضع محلي بدون إنترنت • Local Offline',
                               style: const TextStyle(
                                 color: Colors.white60,
                                 fontSize: 11.5,
@@ -278,6 +278,54 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                       ],
                     ),
                   ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () async {
+                        final status = await NativeBridge.downloadOfflineVoicePack(
+                          _localeFor(_source),
+                        );
+                        if (!mounted) return;
+                        final msg = status == 'triggered'
+                            ? 'تم بدء تنزيل حزمة الصوت أوفلاين للغة ${_nameFor(_source)}'
+                            : status == 'settings'
+                                ? 'تم فتح إعدادات حزم الصوت لتنزيل ${_nameFor(_source)}'
+                                : 'تعذّر فتح إعدادات حزم الصوت على هذا الجهاز';
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(msg)),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          color: NeonPalette.neonCyan.withValues(alpha: 0.14),
+                          border: Border.all(
+                            color: NeonPalette.neonCyan.withValues(alpha: 0.55),
+                            width: 1,
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.record_voice_over_rounded,
+                                color: Color(0xFF67E8F9), size: 15),
+                            SizedBox(width: 4),
+                            Text(
+                              'حزم الصوت',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   IconButton(
                     tooltip: s.refreshTooltip,
                     onPressed: _refreshModels,

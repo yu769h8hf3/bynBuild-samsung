@@ -1096,7 +1096,28 @@ class _BotScreenState extends State<BotScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
+              // Clear Chat / History button moved directly under New Chat
+              OutlinedButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _messages
+                      ..clear()
+                      ..add(_ChatMsg('تم مسح المحادثة! أقدر أساعدك في إيه دلوقتي؟ ✨', false));
+                    _chatHistory.clear();
+                  });
+                  _persistBotExtras();
+                  Navigator.of(context).pop();
+                },
+                icon: const Icon(Icons.delete_outline_rounded, color: NeonPalette.neonPink, size: 18),
+                label: const Text('مسح المحادثة والسجل', style: TextStyle(color: NeonPalette.neonPink, fontWeight: FontWeight.w700, fontSize: 13)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: NeonPalette.neonPink.withValues(alpha: 0.6)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+              ),
+              const SizedBox(height: 16),
               // Chat History
               const Row(
                 children: [
@@ -1274,7 +1295,7 @@ class _BotScreenState extends State<BotScreen> {
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  _geminiApiKey.trim().isNotEmpty ? 'AI: $_geminiModel' : 'Offline Mode • v5.9.95',
+                  _geminiApiKey.trim().isNotEmpty ? 'AI: $_geminiModel' : 'Offline Mode • v5.9.96',
                   style: const TextStyle(color: Colors.white38, fontSize: 11),
                 ),
               ),
@@ -1527,23 +1548,6 @@ class _BotScreenState extends State<BotScreen> {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _chatHistory.clear());
-                            _persistBotExtras();
-                            Navigator.pop(ctx);
-                          },
-                          icon: const Icon(Icons.delete_outline_rounded, color: NeonPalette.neonPink, size: 18),
-                          label: const Text('مسح السجل', style: TextStyle(color: NeonPalette.neonPink)),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: NeonPalette.neonPink.withValues(alpha: 0.6)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: GestureDetector(
                           onTap: () {
