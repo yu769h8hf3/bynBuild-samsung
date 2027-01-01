@@ -253,6 +253,40 @@ jobs:
                           g += "\ndependencies {\n" + dep_line + "}\n"
                   with open(gp, "w", encoding="utf-8") as f:
                       f.write(g)
+          # Ensure proguard-rules.pro exists with FFmpegKit / SmartException keep & dontwarn rules
+          pg_path = "android/app/proguard-rules.pro"
+          os.makedirs(os.path.dirname(pg_path), exist_ok=True)
+          pg_rules = [
+              "-dontwarn com.arthenica.smartexception.**",
+              "-keep class com.arthenica.smartexception.** { *; }",
+              "-dontwarn com.arthenica.ffmpegkit.**",
+              "-keep class com.arthenica.ffmpegkit.** { *; }",
+          ]
+          existing_pg = ""
+          if os.path.exists(pg_path):
+              with open(pg_path, "r", encoding="utf-8") as f:
+                  existing_pg = f.read()
+          missing_pg = [r for r in pg_rules if r not in existing_pg]
+          if missing_pg:
+              with open(pg_path, "w", encoding="utf-8") as f:
+                  f.write((existing_pg.rstrip() + "\n" if existing_pg.strip() else "") + "\n".join(missing_pg) + "\n")
+          for gp in ("android/app/build.gradle", "android/app/build.gradle.kts"):
+              if os.path.exists(gp):
+                  with open(gp, "r", encoding="utf-8") as f:
+                      g = f.read()
+                  if "proguard-rules.pro" not in g:
+                      if gp.endswith(".kts"):
+                          g = g.replace(
+                              'getDefaultProguardFile("proguard-android-optimize.txt")',
+                              'getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"',
+                          )
+                      else:
+                          g = g.replace(
+                              "getDefaultProguardFile('proguard-android-optimize.txt')",
+                              "getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'",
+                          )
+                      with open(gp, "w", encoding="utf-8") as f:
+                          f.write(g)
           PY
 
       - name: Install dependencies
