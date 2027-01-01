@@ -35,11 +35,12 @@ jobs:
         run: |
           mkdir -p android/app/src/main/kotlin/com/example/home_lock_studio
           cp -f native_android/kotlin/com/example/home_lock_studio/*.kt android/app/src/main/kotlin/com/example/home_lock_studio/
-          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/res/drawable android/app/src/main/res/values
-          cp -f native_android/res/layout/*.xml android/app/src/main/res/layout/
-          cp -f native_android/res/xml/*.xml android/app/src/main/res/xml/
-          cp -f native_android/res/drawable/*.xml android/app/src/main/res/drawable/
-          cp -f native_android/res/values/*.xml android/app/src/main/res/values/
+          mkdir -p android/app/src/main/res/layout android/app/src/main/res/xml android/app/src/main/res/drawable android/app/src/main/res/drawable-xxxhdpi android/app/src/main/res/values
+          cp -f native_android/res/layout/*.xml android/app/src/main/res/layout/ 2>/dev/null || true
+          cp -f native_android/res/xml/*.xml android/app/src/main/res/xml/ 2>/dev/null || true
+          cp -f native_android/res/drawable/*.xml android/app/src/main/res/drawable/ 2>/dev/null || true
+          cp -f native_android/res/drawable-xxxhdpi/*.png android/app/src/main/res/drawable-xxxhdpi/ 2>/dev/null || true
+          cp -f native_android/res/values/*.xml android/app/src/main/res/values/ 2>/dev/null || true
           mkdir -p android/app/src/main/assets/characters
           cp -f native_android/assets/characters/*.gif android/app/src/main/assets/characters/
 
@@ -359,10 +360,10 @@ jobs:
           fi
 
       - name: Build release APK
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release --split-per-abi --no-tree-shake-icons
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-*-release.apk
